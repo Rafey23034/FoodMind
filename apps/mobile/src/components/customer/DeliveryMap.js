@@ -4,6 +4,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import AppText from '../AppText';
 import { COLORS } from '../../theme/colors';
 import { RADIUS } from '../../theme/spacing';
+import useOrderMapSource from './useOrderMapSource';
 
 function routePoints(points) {
   const valid = (points || []).filter(point => Number.isFinite(Number(point?.lat)) && Number.isFinite(Number(point?.lng)));
@@ -24,8 +25,9 @@ function routePoints(points) {
 // Shows the Mapbox map from the API when "mapSource" is given (see orderMapSource in services/api.js).
 // Without it, or if the image fails to load, it falls back to an offline route illustration.
 export default function DeliveryMap({ arrived = false, eta, points, mapSource, live = false }) {
+  const imageSource = useOrderMapSource(mapSource);
   const [failedUri, setFailedUri] = useState(null);
-  const showImage = Boolean(mapSource?.uri) && failedUri !== mapSource.uri;
+  const showImage = Boolean(imageSource?.uri) && failedUri !== imageSource.uri;
   const fallback = { placed: [{ x: 287, y: 48 }, { x: 173, y: 149 }, { x: 60, y: 233 }], path: 'M287 48C237 137 237 137 173 149S139 210 60 233' };
   const route = routePoints(points) || fallback;
   const start = route.placed[0];
@@ -33,7 +35,7 @@ export default function DeliveryMap({ arrived = false, eta, points, mapSource, l
   const rider = arrived ? end : route.placed[Math.floor((route.placed.length - 1) * 0.55)];
   const label = arrived ? 'Delivered' : eta || 'On the way';
   return <View style={styles.map}>
-    {showImage ? <Image source={mapSource} style={styles.image} resizeMode="cover" accessibilityLabel="Delivery route map" onError={() => setFailedUri(mapSource.uri)} /> : <Svg width="100%" height="260" viewBox="0 0 360 280" accessibilityLabel="Illustrated delivery route">
+    {showImage ? <Image source={imageSource} style={styles.image} resizeMode="cover" accessibilityLabel="Delivery route map" onError={() => setFailedUri(imageSource.uri)} /> : <Svg width="100%" height="260" viewBox="0 0 360 280" accessibilityLabel="Illustrated delivery route">
       <Rect width="360" height="280" fill={COLORS.mapGround} />
       {[0, 1, 2].flatMap(x => [0, 1, 2].map(y => <Rect key={`${x}-${y}`} x={x * 120 + 7} y={y * 93 + 7} width="101" height="75" rx="8" fill={COLORS.mapBlock} />))}
       <Path d="M116 0V280 M237 0V280 M0 89H360 M0 183H360" stroke={COLORS.mapRoad} strokeWidth="13" />

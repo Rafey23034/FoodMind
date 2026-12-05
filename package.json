@@ -3,13 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "start": "npm run start --workspace @foodmind/mobile",
     "android": "npm run android --workspace @foodmind/mobile",
     "android:setup": "npm run android:setup --workspace @foodmind/mobile",
-    "web": "npm run web --workspace @foodmind/mobile",
+    "web": "npm run start --workspace @foodmind/web",
+    "web:build": "npm run build --workspace @foodmind/web",
     "test": "npm run test --workspace @foodmind/mobile && npm run test --workspace @foodmind/api",
     "check": "npm run check --workspace @foodmind/mobile",
     "api": "npm run start --workspace @foodmind/api",

@@ -9,6 +9,9 @@ FoodMind/
   apps/
     mobile/   Expo app (source, native projects, tests, build scripts)
     api/      Express API (auth, orders, dispatch, Mapbox, AI)
+    web/      Browser entry point for the shared Expo app
+  packages/
+    ui/       Shared React Native / React Native Web UI and theme
   database/   MySQL schema, seed data, ERDs, and schema tests
   package.json
 ```
@@ -40,7 +43,13 @@ On Windows, `npm run android` automatically prepares a checksum-verified, projec
 
 The project uses Expo SDK 58, React Native 0.88, and React 19.3. The installed Node 26 is supported by this SDK. Android SDK and Java are supplied by your existing Android Studio setup. See the official [Expo Android emulator guide](https://docs.expo.dev/workflow/android-studio-emulator/) for emulator setup.
 
-For an optional browser preview, use `npm run web`.
+## Run the web app
+
+With MySQL running, start `npm run api` from the repository root in one terminal, then run `npm run web` in another. Open <http://localhost:8082> and sign in using the same accounts as on mobile. Desktop web has its own URL routes, sidebar, tables, and workspace layouts. It reuses the existing Redux logic, API client, role workflows, and `packages/ui` brand primitives. See [Desktop web](apps/web/README.md) for shortcuts, deployment, and local-only features.
+
+The browser uses `http://localhost:3001` by default. Copy `apps/web/.env.example` to `apps/web/.env` and set `EXPO_PUBLIC_API_URL` if the API is on another host. The URL must be reachable from the browser; for an HTTPS site, use an HTTPS API URL. Keep Mapbox and Gemini credentials in the API environment.
+
+Run `npm run web:build` to export `apps/web/dist/` for static hosting. Set the public API URL before building; Expo embeds it in the bundle.
 
 ## Demo accounts
 

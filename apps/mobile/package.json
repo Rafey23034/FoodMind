@@ -10,11 +10,11 @@
     "preandroid:build": "node scripts/setup-android.cjs",
     "android:build": "expo run:android",
     "android:setup": "node scripts/setup-android.cjs",
-    "web": "expo start --web",
     "test": "jest --runInBand",
     "check": "node scripts/check-source.cjs"
   },
   "dependencies": {
+    "@foodmind/ui": "*",
     "@fortawesome/free-solid-svg-icons": "^7.0.0",
     "@fortawesome/react-native-fontawesome": "^0.3.2",
     "@react-native-async-storage/async-storage": "2.2.0",
