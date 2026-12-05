@@ -19,6 +19,7 @@ import { matchPage, screenUrl } from './routes';
 import { ConfirmationHost, DesktopFrame } from './shared-adapters';
 import Shell from './Shell';
 import { WorkspaceLayout, webPages } from './workspaces';
+import { Landing, Welcome } from './PublicPages';
 import './desktop.css';
 
 const homeFor = { customer: '/home', partner: '/partner', rider: '/rider/jobs' };
@@ -81,7 +82,7 @@ function ResourcePage({ page, user, children }) {
 
 function PageRouter() {
   const router = useBrowser();
-  const { path, search, url, go } = router;
+  const { path, search, url, go, back } = router;
   const dispatch = useDispatch();
   const user = useSelector(state => state.auth.user);
   const partner = usePartner();
@@ -105,7 +106,7 @@ function PageRouter() {
   useEffect(() => {
     document.title = page?.title && page.title !== 'FoodMind' ? `${page.title} · FoodMind` : 'FoodMind';
     if (user) document.getElementById('fw-main')?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    if (!back) window.scrollTo(0, 0);
   }, [path, user?.email]);
 
   const navigateTo = (name, params, replace = false) => {
@@ -120,8 +121,8 @@ function PageRouter() {
     navigate: navigateTo, replace: (name, params) => navigateTo(name, params, true),
     setParams: params => navigateTo(page.name, { ...page.params, ...params }, true),
     reset: ({ routes, index }) => { const target = routes[index ?? routes.length - 1]; navigateTo(target.name, target.params, true); },
-    canGoBack: () => Boolean(window.history.state?.foodmind),
-    goBack: () => window.history.state?.foodmind ? window.history.back() : go(roleHome || '/', true),
+    canGoBack: () => (window.history.state?.foodmindIndex || 0) > 0,
+    goBack: () => (window.history.state?.foodmindIndex || 0) > 0 ? window.history.back() : go(roleHome || '/', true),
   };
   const props = { navigation, route: { name: page?.name, params: page?.params || {} },
     onLogin: (email, password) => dispatch(signInWithPassword(email, password)),
@@ -131,11 +132,7 @@ function PageRouter() {
   };
   const Screen = webPages[page?.path] || page?.Screen;
   if (redirect) return <div className="fw-skeleton" role="status">Loading FoodMind…</div>;
-  if (!user) return <div className="fw-public" onKeyDown={event => {
-    if (event.key !== 'Enter' || event.isComposing || !event.target.matches?.('input')) return;
-    const button = event.currentTarget.querySelector('[data-testid="login-button"], [data-testid="register-button"], [data-testid="partner-register-button"]');
-    if (button && button.getAttribute('aria-disabled') !== 'true') { event.preventDefault(); button.click(); }
-  }}><PageBoundary key={path}>{Screen ? <Screen {...props} /> : <Recovery title="Page not found" />}</PageBoundary></div>;
+  if (!user) return <PageBoundary key={path}>{page?.name === r.SPLASH ? <Landing /> : page?.role === 'public' ? <Welcome {...props} /> : <Recovery title="Page not found" />}</PageBoundary>;
   const content = <>
     <Sync user={user} />
     <Shell user={user} page={page}>

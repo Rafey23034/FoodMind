@@ -1,3 +1,7 @@
+/* Expo locks body scrolling for native-style ScrollViews. Desktop routes use the document. */
+body:has(#root .fw-root) { overflow: visible; height: auto; min-height: 100%; }
+#root:has(.fw-root) { height: auto; min-height: 100dvh; }
+body:has(#root .fw-root dialog[open]) { overflow: hidden; }
 .fw-root {
   min-height: 100dvh;
   color: var(--fm-text);
@@ -6,6 +10,7 @@
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
 }
 .fw-root *, .fw-root *::before, .fw-root *::after { box-sizing: border-box; }
 .fw-root h1, .fw-root h2, .fw-root h3 { margin: 0 0 8px; }
@@ -102,6 +107,8 @@
   border-radius: var(--fm-radius-lg); color: inherit; background: var(--fm-surface); }
 .fw-dialog::backdrop { background: color-mix(in srgb, var(--fm-shadow) 40%, transparent); }
 .fw-dialog-body { padding: 24px; display: grid; gap: 12px; }
+.fw-dialog { overflow: auto; overscroll-behavior: contain; }
+.fw-table-scroll, .fw-chat-log { overscroll-behavior-inline: contain; }
 .fw-dialog-body form { display: grid; gap: 12px; }
 .fw-drawer { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(320px,85vw); }
 .fw-command-list { display: grid; gap: 4px; max-height: 45vh; overflow: auto; padding: 2px; }
@@ -147,3 +154,49 @@
   .fw-root th { position: static; }
   .fw-root tr { break-inside: avoid; }
 }
+
+/* The desktop wireframes use a 256px navigation column, 64px header and a restrained reading width. */
+.fw-shell { --fw-nav-width: 256px; --fw-header-height: 64px; }
+.fw-main > * { max-width: 1160px; }
+.fw-kicker { display: block; color: var(--fm-primaryDark); font-size: var(--fm-size-caption); font-weight: var(--fm-weight-heading); letter-spacing: .07em; margin-bottom: 8px; }
+.fw-hero { align-items: center; padding: clamp(16px, 3vw, 32px); }
+.fw-split.fw-seven-five { grid-template-columns: minmax(0,7fr) minmax(0,5fr); }
+.fw-pipeline { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.fw-lane { min-width: 0; padding: 12px; background: var(--fm-inputBackground); border-radius: var(--fm-radius-lg); }
+.fw-lane article { margin-block: 8px; }
+.fw-menu-list .fw-dish { grid-template-columns: auto minmax(0,1fr); align-items: center; margin-bottom: 8px; }
+.fw-menu-list .fw-secondary-action { grid-column: 2; justify-self: start; }
+.fw-brand-mark { background: var(--fm-primaryLight); color: var(--fm-primaryDark); border-radius: var(--fm-radius-md); display: inline-grid; place-items: center; width: 36px; height: 36px; }
+.fw-public-header { background: var(--fm-surface); border-bottom: 1px solid var(--fm-border); padding: 12px max(16px,calc((100% - 1280px)/2)); }
+.fw-landing-content { max-width: 1280px; padding: 24px; margin-inline: auto; }
+.fw-landing .fw-hero { padding-inline: 0; margin-bottom: 32px; }
+.fw-hero h1,.fw-welcome h1 { font-size: var(--fm-size-display); line-height: var(--fm-line-display); }
+.fw-welcome { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); flex: 1; min-height: 100dvh; }
+.fw-welcome-intro, .fw-welcome-action { padding: clamp(24px,5vw,80px); }
+.fw-welcome-intro { display: flex; flex-direction: column; justify-content: space-between; gap: 48px; background: var(--fm-primaryLight); border-right: 1px solid var(--fm-border); }
+.fw-welcome-intro > div { max-width: 480px; margin-block: auto; }
+.fw-welcome-action { display: grid; place-items: center; }
+.fw-welcome-action > div { width: min(100%,420px); }
+.fw-auth-tabs { margin-bottom: 16px; }
+.fw-auth-tabs a { padding: 8px; border-radius: var(--fm-radius-md); }
+.fw-auth-tabs [aria-current=page], .fw-root button[aria-pressed=true] { background: var(--fm-primaryLight); color: var(--fm-primaryDark); }
+.fw-auth-fields { display: grid; gap: 8px; }
+.fw-auth-fields :is(input,button) { min-height: 40px; }
+.fw-password { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+.fw-password button { min-width: 64px; }
+@media (max-width: 1023px) { .fw-shell { --fw-nav-width: 80px; } .fw-pipeline { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 700px) {
+  .fw-shell { --fw-nav-width: 0px; --fw-header-height: 96px; }
+  .fw-welcome { grid-template-columns: minmax(0,1fr); min-height: auto; }
+  .fw-welcome-intro { gap: 16px; border-right: 0; border-bottom: 1px solid var(--fm-border); }
+  .fw-welcome-intro > div { margin: 0; }
+  .fw-split.fw-seven-five { grid-template-columns: minmax(0,1fr); }
+  .fw-header { gap: 4px; padding-inline: 8px; }
+  .fw-header .fw-brand { min-width: 0; gap: 4px; }
+  .fw-account-trigger > span:last-child { display: none; }
+}
+
+.fw-account-trigger { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.fw-split.fw-five-seven { grid-template-columns: minmax(0,5fr) minmax(0,7fr); }
+.fw-panel, .fw-sidebar-brand { overflow-wrap: anywhere; }
+@media (max-width: 700px) { .fw-split.fw-five-seven { grid-template-columns: minmax(0,1fr); } }

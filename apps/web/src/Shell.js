@@ -5,6 +5,7 @@ import { signOut } from '@foodmind/mobile/src/redux/session';
 import { selectCartCount } from '@foodmind/mobile/src/redux/cartSlice';
 import { selectMyOrders } from '@foodmind/mobile/src/redux/ordersSlice';
 import { selectRiderAccount } from '@foodmind/mobile/src/redux/riderSlice';
+import { selectPartnerAccount } from '@foodmind/mobile/src/redux/partnerSlice';
 import { Link, Modal, useBrowser } from './browser';
 
 export const destinations = {
@@ -39,6 +40,7 @@ export default function Shell({ user, page, children }) {
   const cartCount = useSelector(selectCartCount);
   const customerOrders = useSelector(selectMyOrders);
   const rider = useSelector(selectRiderAccount);
+  const partner = useSelector(selectPartnerAccount);
   const preview = page?.preview;
   const role = preview ? 'customer' : user.role;
   const base = preview ? '/partner/preview' : '';
@@ -74,9 +76,9 @@ export default function Shell({ user, page, children }) {
       </form>
       <button type="button" title="Open command palette (Ctrl/⌘+K)" aria-label="Command palette" onClick={() => setOverlay('palette')}>⌘ K</button>
       <button type="button" aria-label="Notifications" title="Notifications" onClick={() => setOverlay('notifications')}><Icon name="info" /></button>
-      <button type="button" aria-label="Account menu" title="Account menu" onClick={() => setOverlay('account')}>{user.name?.trim()?.charAt(0) || 'FM'}</button>
+      <button className="fw-account-trigger" type="button" aria-label="Account menu" aria-haspopup="dialog" title="Account menu" onClick={() => setOverlay('account')}><span className="fw-badge">{user.name?.trim()?.charAt(0) || 'FM'}</span><span>Account ▾</span></button>
     </header>
-    <aside className="fw-sidebar">{nav()}</aside>
+    <aside className="fw-sidebar"><div className="fw-sidebar-brand fw-row"><span className="fw-brand-mark"><Icon name={role === 'partner' ? 'store' : role === 'rider' ? 'rider' : 'utensils'} /></span><div><strong>{role === 'partner' ? partner.profile.name || 'FoodMind' : 'FoodMind'}</strong>{role !== 'customer' && <small>{role.toUpperCase()} PORTAL</small>}</div></div>{nav()}</aside>
     <main id="fw-main" className="fw-main" tabIndex={-1}>
       {preview && <div className="fw-notice">Customer preview · <Link to="/partner/store">Return to Partner Portal</Link></div>}
       <nav aria-label="Breadcrumb" className="fw-breadcrumb"><Link to={home}>{links[0]?.[0] || 'FoodMind'}</Link>

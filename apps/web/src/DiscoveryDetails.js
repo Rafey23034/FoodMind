@@ -31,7 +31,7 @@ export function DishPage({ route }) {
   if (!dish) return <section className="fw-panel"><h2>Dish not found</h2><Link to={`${base}/home`}>Browse menu</Link></section>;
   const photo = getFoodPhoto(dish);
   const picture = <Image accessibilityLabel={dish.name} resizeMode="contain" source={photo} style={{ width: '100%', height: 320 }} />;
-  return <div className="fw-split fw-equal">
+  return <div className="fw-split fw-seven-five">
     <section className="fw-panel">{photo ? <button className="fw-zoom" aria-label={`Zoom ${dish.name} photo`} onClick={() => setZoom(true)}>{picture}</button> : <p>{dish.symbol}</p>}</section>
     <section className="fw-panel"><p>{dish.bestseller ? 'BESTSELLER' : dish.recommended ? 'FOODMIND PICK' : dish.category}</p><h2>{dish.name}</h2><p>{restaurant.name} · ★ {ratingLabel(dish)}</p><p>{dish.description}</p>
       <button aria-pressed={favorite} onClick={() => dispatch(toggleFavorite({ userKey: userKey(user), dishId: dish.id }))}>{favorite ? 'Remove from favourites' : 'Save to favourites'}</button>
@@ -99,7 +99,7 @@ export function ChatPage({ route }) {
   }, [prompt]);
   const result = messages[chosen] || last;
   const picks = (result?.recommendations || []).map(pick => ({ ...pick, dish: items.find(item => item.id === pick.dishId) })).filter(pick => pick.dish);
-  return <div className="fw-split fw-equal">
+  return <div className="fw-split fw-five-seven">
     <section className="fw-panel"><div className="fw-row fw-between"><h2>Conversation</h2><button onClick={() => { generation.current++; pending.current = false; setBusy(false); setExpanded(false); setChosen(null); update([]); setInput(''); }}>New chat</button></div>
       <div className="fw-chat-log" aria-live="polite">{messages.map((message, index) => <div className="fw-record" key={index}><strong>{message.role === 'user' ? 'You' : 'FoodMind AI'}</strong><p>{message.text || message.reply}</p>{message.offline && <small>Local suggestions</small>}
         {message.role === 'assistant' && <div className="fw-row">{['up','down'].map(value => <button aria-pressed={message.feedback === value} key={value} onClick={() => update(messages.map((entry, i) => i === index ? { ...entry, feedback: entry.feedback === value ? null : value } : entry))}>{value === 'up' ? 'Helpful' : 'Not helpful'}</button>)}
@@ -107,7 +107,7 @@ export function ChatPage({ route }) {
       {!busy && <div className="fw-row">{(messages.length ? last?.suggestions || [] : CHAT_STARTERS.map(item => item.text)).map(text => <button key={text} onClick={() => send(text)}>{text}</button>)}</div>}
       <form className="fw-chat-compose" onSubmit={event => { event.preventDefault(); send(input); }}><input aria-label="Message FoodMind AI" placeholder="Describe what you're craving" maxLength={200} value={input} onChange={event => setInput(event.target.value)} /><button disabled={busy || !input.trim()} className="fw-primary">Send</button></form><small>FoodMind AI can make mistakes.</small>
     </section>
-    <section className="fw-panel"><h2>{result?.title || 'Recommendations'}</h2>
+    <section className="fw-panel fw-ai-match"><span className="fw-kicker">FOODMIND AI</span><h2>{result?.title || 'Recommendations'}</h2>
       {!picks.length && <p>{result ? 'No matching dishes.' : 'Ask FoodMind AI to find your next meal.'}</p>}
       {picks.slice(0, expanded ? picks.length : 4).map(({ dish, reason }) => <div className="fw-record" key={dish.id}><Link to={`${base}/dishes/${esc(dish.id)}`}>{dish.name}</Link> · {formatPrice(dish.price)}<p>{reason}</p></div>)}
       <div className="fw-row">{picks.length > 4 && <button onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'Show more'}</button>}{picks.length > 1 && <Link to={`${base}/compare?left=${esc(picks[0].dish.id)}&right=${esc(picks[1].dish.id)}`}>Compare Dishes</Link>}</div>
