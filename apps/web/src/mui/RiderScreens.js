@@ -36,7 +36,8 @@ import {
   saveRiderProof,
   selectHasApiSession,
 } from '@foodmind/core';
-import { completeApiOrder, pickupApiOrder, respondToRiderOffer, setRiderAvailability, syncRiderData } from '@foodmind/ui/src/redux/apiThunks';
+import { completeApiOrder, pickupApiOrder, respondToRiderOffer, setRiderAvailability, syncRiderData, uploadImage } from '@foodmind/ui/src/redux/apiThunks';
+import ProofImage from '@foodmind/ui/src/components/rider/ProofImage';
 import useRider from '@foodmind/ui/src/components/rider/useRider';
 import { useRiderLive } from '@foodmind/ui/src/components/rider/useRiderRealtime';
 import LiveOrderMap from '@foodmind/ui/src/components/map/LiveOrderMap';
@@ -67,6 +68,7 @@ export function RiderDispatchWorkspace({ route }) {
   const [now, setNow] = useState(Date.now);
   const [sortMode, setSortMode] = useState('all');
   const [busy, setBusy] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -79,6 +81,7 @@ export function RiderDispatchWorkspace({ route }) {
   const active = rider.activeDelivery;
   const routeOfferId = route?.params?.requestId;
   const routeDeliveryId = route?.params?.deliveryId;
+  const completed = route?.name === 'RiderCompleted' ? rider.deliveries.find(item => item.id === routeDeliveryId) : null;
   const expiry = Date.parse(offer?.expiresAt);
   const remaining = Number.isFinite(expiry) ? Math.max(0, Math.ceil((expiry - now) / 1000)) : null;
   const currentOffer = offer && (!routeOfferId || String(offer.id) === routeOfferId);
@@ -159,7 +162,7 @@ export function RiderDispatchWorkspace({ route }) {
   }
 
   async function completeDropOff() {
-    if (!active || busy) return;
+    if (!active || busy || uploadingProof) return;
     setBusy(true);
     setError('');
     try {
@@ -178,6 +181,25 @@ export function RiderDispatchWorkspace({ route }) {
       setError('Could not complete this delivery.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function uploadProof(file) {
+    if (!active || !file || busy || uploadingProof) return;
+    setUploadingProof(true);
+    setError('');
+    try {
+      const result = await dispatch(uploadImage('proof', file));
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      dispatch(saveRiderProof({ userKey: rider.userKey, deliveryId: active.id, url: result.image.url }));
+      setToast('Delivery photo uploaded');
+    } catch {
+      setError('Could not upload that photo.');
+    } finally {
+      setUploadingProof(false);
     }
   }
 
@@ -322,7 +344,15 @@ export function RiderDispatchWorkspace({ route }) {
         {/* Right Column: Consolidated 3-Step Active Delivery (7 cols) */}
         <Grid size={{ xs: 12, lg: 7 }}>
           <CardPanel sx={{ p: { xs: 2.5, sm: 3 } }}>
-            {!active || !activeMatchesRoute ? (
+            {completed ? (
+              <Stack spacing={2}>
+                <Typography variant="h6">Delivery Completed!</Typography>
+                <Typography>Payout earned: <strong>{formatPrice(completed.earnings)}</strong></Typography>
+                <ProofImage url={completed.proofUrl} style={{ width: '100%', height: 160, borderRadius: 10 }} />
+                <Button component={Link} to={`/rider/deliveries/${esc(completed.id)}/rate`}>Rate This Delivery</Button>
+                <Button component={Link} to="/rider/jobs">Return to Jobs</Button>
+              </Stack>
+            ) : !active || !activeMatchesRoute ? (
               <Box sx={{ py: 7, textAlign: 'center' }}>
                 <CheckCircleOutlinedIcon sx={{ fontSize: 38, color: FM_COLORS.primary, mb: 1.5 }} />
                 <Typography variant="h6" gutterBottom>
@@ -501,16 +531,14 @@ export function RiderDispatchWorkspace({ route }) {
                         Optional Delivery Proof Photo
                       </Typography>
                       <FileDropzone
-                        label="Add delivery photo (optional)"
+                        label={uploadingProof ? 'Uploading photo…' : 'Add delivery photo (optional)'}
                         imageOnly
-                        disabled={busy}
-                        onFiles={([file]) => dispatch(saveRiderProof({ userKey: rider.userKey, uri: file.uri }))}
+                        disabled={busy || uploadingProof}
+                        onFiles={([file]) => { if (file) uploadProof(file); }}
                       />
-                      {active.proofUri ? (
-                        <Box component="img" src={active.proofUri} alt="Proof of delivery" sx={{ mt: 1.5, maxHeight: 140, borderRadius: '10px' }} />
-                      ) : null}
+                      <ProofImage url={active.proofUrl} style={{ width: '100%', height: 140, marginTop: 12, borderRadius: 10 }} />
                       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                        Photos stay local on this browser only. You can complete without adding a photo.
+                        Your photo is uploaded privately and can only be viewed from your rider account. You can complete without a photo.
                       </Typography>
                     </Paper>
 
@@ -518,7 +546,7 @@ export function RiderDispatchWorkspace({ route }) {
                       fullWidth
                       variant="contained"
                       size="large"
-                      disabled={busy || (!active.isApi && active.status === 'to-pickup')}
+                      disabled={busy || uploadingProof || (!active.isApi && active.status === 'to-pickup')}
                       onClick={completeDropOff}
                       sx={{ py: 1.4 }}
                     >

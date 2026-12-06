@@ -7,7 +7,8 @@ import AppInput from '@foodmind/ui/src/components/AppInput';
 import AppText from '@foodmind/ui/src/components/AppText';
 import { Chip, EmptyState, ui } from '@foodmind/ui/src/components/customer/ui';
 import { selectMenuItems, selectMenuCategories } from '@foodmind/ui/src/redux/menuSlice';
-import { archivePartnerMenuItem, savePartnerMenuItem } from '@foodmind/ui/src/redux/apiThunks';
+import { archivePartnerMenuItem, savePartnerMenuItem, uploadImage } from '@foodmind/ui/src/redux/apiThunks';
+import { choosePartnerPhotos } from '@foodmind/ui/src/utils/partnerMedia';
 import { getFoodPhoto } from '@foodmind/ui/src/data/foodPhotos';
 import { confirmAction } from '@foodmind/ui/src/utils/confirm';
 import { COLORS } from '@foodmind/ui/src/theme/colors';
@@ -35,10 +36,28 @@ export default function MenuItemEditorScreen({ navigation, route, hasPartnerTabs
   const [available, setAvailable] = useState(existing ? existing.available !== false : true);
   const [recommended, setRecommended] = useState(Boolean(existing?.recommended));
   const [saving, setSaving] = useState(false);
+  const [photo, setPhoto] = useState(existing?.imageUrl || null);
+  const [uploading, setUploading] = useState(false);
   const missing = Boolean(route.params?.itemId && !existing);
+  const photoSource = photo ? { uri: photo } : getFoodPhoto(existing);
+
+  async function choosePhoto() {
+    if (saving || uploading) return;
+    setUploading(true); setMessage('');
+    try {
+      const photos = await choosePartnerPhotos({ kind: 'menu' });
+      if (!photos[0]) return;
+      // The dish photo is uploaded now; the URL the server returns is what the menu saves.
+      const uploaded = await dispatch(uploadImage('menu', photos[0]));
+      if (!uploaded.ok) { setMessage(uploaded.error); return; }
+      setPhoto(uploaded.image.url);
+    } catch (problem) {
+      setMessage('Could not upload that photo. Please choose another image.');
+    } finally { setUploading(false); }
+  }
 
   async function save() {
-    if (missing || saving) return;
+    if (missing || saving || uploading) return;
     const amount = Number(price);
     // A typed category reuses an existing one when only the letter case differs ("burgers" -> "Burgers").
     const typed = newCategory.trim();
@@ -52,6 +71,7 @@ export default function MenuItemEditorScreen({ navigation, route, hasPartnerTabs
     try {
       const result = await dispatch(savePartnerMenuItem({
         id: existing?.id, name: name.trim(), category: finalCategory, price: amount, description: description.trim(), available, recommended,
+        ...(photo && /^https?:\/\//.test(photo) ? { imageUrl: photo } : {}),
       }));
       if (!result.ok) { setMessage(result.error); return; }
       navigation.goBack();
@@ -61,14 +81,14 @@ export default function MenuItemEditorScreen({ navigation, route, hasPartnerTabs
     title: `Delete ${existing.name}?`, message: 'Customers will no longer see this dish. Past orders keep their details.', confirmLabel: 'Delete',
     onConfirm: async () => { const result = await dispatch(archivePartnerMenuItem(existing.id)); if (result.ok) navigation.goBack(); else setMessage(result.error); },
   });
-  const photo = getFoodPhoto(existing);
 
   return (
     <PartnerLayout navigation={navigation} title={route.params?.itemId ? 'Edit Item' : 'Add Menu Item'} hasTabs={hasPartnerTabs} error={message}
       right={existing ? <Pressable accessibilityRole="button" accessibilityLabel="Delete menu item" hitSlop={10} onPress={remove}><AppText variant="small" color={COLORS.danger} style={ui.bold}>Delete</AppText></Pressable> : null}
-      footer={missing ? null : <AppButton title={saving ? 'Saving…' : existing ? 'Save Changes' : 'Add Item'} onPress={save} disabled={saving} />}>
+      footer={missing ? null : <AppButton title={saving ? 'Saving…' : existing ? 'Save Changes' : 'Add Item'} onPress={save} disabled={saving || uploading} />}>
       {missing ? <><EmptyState title="Item not found">This menu item is no longer on the menu.</EmptyState><AppButton title="Back to Menu" onPress={() => navigation.goBack()} /></> : <>
-        <View style={styles.photoBox}>{photo ? <Image source={photo} style={styles.photo} /> : <AppText style={styles.emoji}>{existing?.symbol || 'Dish'}</AppText>}</View>
+        <View style={styles.photoBox}>{photoSource ? <Image source={photoSource} style={styles.photo} resizeMode="cover" accessibilityIgnoresInvertColors /> : <AppText style={styles.emoji}>{existing?.symbol || 'Dish'}</AppText>}</View>
+        <AppButton title={uploading ? 'Uploading…' : photo ? 'Change dish photo' : 'Add dish photo'} variant="outline" onPress={choosePhoto} disabled={saving || uploading} />
         <AppInput label="Item name" value={name} onValueChange={setName} placeholder="e.g. Cheese Burger" />
         <AppText variant="small" style={ui.bold}>Category</AppText>
         <View style={ui.wrap}>{categories.map(value => <Chip key={value} label={value} selected={!newCategory.trim() && category === value}

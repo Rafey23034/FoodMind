@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('node:path');
 const config = require('./config');
 const { adminDb } = require('./firebase');
 const authRoutes = require('./routes/auth');
@@ -29,8 +30,8 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '1mb' }));
 
-// Uploaded images. Only files written by the upload route live here (random names, image types only).
-app.use('/uploads', express.static(config.uploads.dir, {
+// Mount only the public directories, never the parent containing private proof files.
+for (const kind of ['menu', 'store', 'avatar']) app.use(`/uploads/${kind}`, express.static(path.join(config.uploads.dir, kind), {
   index: false,
   dotfiles: 'deny',
   maxAge: '7d',

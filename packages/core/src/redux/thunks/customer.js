@@ -312,13 +312,17 @@ function toggleFavouriteDish(dishId, restaurantId = restaurant.id) {
   };
 }
 
-// Name and phone are the only editable account fields (any role). The server's answer becomes the profile in Redux.
-function updateAccountProfile({ name, phone }) {
+// Name, phone and the uploaded avatar link are the editable account fields (any role). The server's answer becomes the profile in Redux.
+function updateAccountProfile({ name, phone, avatarUrl }) {
   return async (dispatch, getState) => {
     if (!hasApiSession()) return NOT_SIGNED_IN;
     const user = currentUser(getState);
     try {
-      const { user: updated } = await api().account.updateProfile({ ...(name !== undefined ? { name } : {}), ...(phone !== undefined ? { phone: phone || null } : {}) });
+      const { user: updated } = await api().account.updateProfile({
+        ...(name !== undefined ? { name } : {}),
+        ...(phone !== undefined ? { phone: phone || null } : {}),
+        ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl || null } : {}),
+      });
       if (sameAccount(getState, user)) dispatch(updateUser(updated));
       return { ok: true, user: updated };
     } catch (error) {

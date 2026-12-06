@@ -14,5 +14,6 @@ export default function useRider() {
     profile: { fullName: user?.name || '', email: user?.email || '', phone: user?.phone || '', ...saved.profile },
     application,
     userKey,
+    avatarUrl: user?.avatarUrl || null,
   }), [saved, application, user, userKey]);
 }

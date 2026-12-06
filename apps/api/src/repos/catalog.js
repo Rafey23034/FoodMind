@@ -158,6 +158,7 @@ function menuFields(data, { partial }) {
   if (has('recommended')) out.recommended = Boolean(data.recommended);
   if (has('sortOrder')) out.sortOrder = wholeRupees(data.sortOrder, 'Sort order', 0);
   if (has('imageRef')) out.imageRef = data.imageRef === null ? null : text(data.imageRef, 'Image', 200);
+  if (has('imageUrl')) out.imageUrl = data.imageUrl === null ? null : text(data.imageUrl, 'Image link', 500);
   if (has('symbol')) out.symbol = text(data.symbol, 'Symbol', 8, { required: false });
   return out;
 }
@@ -272,6 +273,8 @@ function storeFields(data) {
     out.prepTimeLabel = `${data.avgPrepMinutes}-${data.avgPrepMinutes + 10} min`;
   }
   if (has('imageRef')) out.imageRef = data.imageRef === null ? null : storeText(data.imageRef, 'Image', 200);
+  if (has('logoUrl')) out.logoUrl = data.logoUrl === null ? null : storeText(data.logoUrl, 'Logo link', 500);
+  if (has('coverUrl')) out.coverUrl = data.coverUrl === null ? null : storeText(data.coverUrl, 'Cover link', 500);
   if (has('symbol')) out.symbol = storeText(data.symbol, 'Symbol', 8, { required: false });
   if (has('location')) {
     const { lat, lng } = isPlainObject(data.location) ? data.location : {};

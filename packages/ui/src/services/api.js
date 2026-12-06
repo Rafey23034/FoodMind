@@ -30,4 +30,6 @@ const client = createApiClient({
 export const ApiError = CoreApiError;
 export const apiRequest = (path, options = {}) => client.apiRequest(path, options);
 export const orderMapSource = client.orderMapSource;
+export const proofSource = client.proofSource;
+export const proofObjectUrl = client.proofObjectUrl;
 export const api = client.api;

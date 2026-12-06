@@ -8,4 +8,5 @@ module.exports = {
   ...require('./thunks/customer'),
   ...require('./thunks/partner'),
   ...require('./thunks/rider'),
+  ...require('./thunks/uploads'),
 };

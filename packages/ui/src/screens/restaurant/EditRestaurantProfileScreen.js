@@ -7,8 +7,8 @@ import AppText from '../../components/AppText';
 import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import { Chip, ui } from '../../components/customer/ui';
-import { savePartnerProfile, savePartnerDocument } from '../../redux/partnerSlice';
-import { savePartnerStoreProfile } from '../../redux/apiThunks';
+import { savePartnerProfile } from '../../redux/partnerSlice';
+import { savePartnerStoreProfile, uploadImage } from '../../redux/apiThunks';
 import { choosePartnerPhotos } from '../../utils/partnerMedia';
 import { validateRestaurant } from '../../data/partnerOrders';
 import Icon from '../../components/Icon';
@@ -20,17 +20,17 @@ export default function EditRestaurantProfileScreen({ navigation, route, hasPart
   const [form, setForm] = useState(profile);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [newMedia, setNewMedia] = useState({});
   const [error, setError] = useState('');
   const field = key => value => setForm(previous => ({ ...previous, [key]: value }));
   async function changePhoto(kind) {
     setBusy(true); setError('');
     try {
       const photos = await choosePartnerPhotos({ kind });
-      if (photos[0]) {
-        setForm(previous => ({ ...previous, [`${kind}Uri`]: photos[0].uri }));
-        setNewMedia(previous => ({ ...previous, [kind]: photos[0] })); setChoosing(false);
-      }
+      if (!photos[0]) return;
+      const uploaded = await dispatch(uploadImage('store', photos[0]));
+      if (!uploaded.ok) { setError(uploaded.error); return; }
+      setForm(previous => ({ ...previous, [`${kind}Uri`]: uploaded.image.url, [`${kind}Url`]: uploaded.image.url }));
+      setChoosing(false);
     } catch (problem) { setError('Could not keep that image. Please choose another photo.'); }
     finally { setBusy(false); }
   }
@@ -40,11 +40,10 @@ export default function EditRestaurantProfileScreen({ navigation, route, hasPart
     const profile = { ...form, name: form.name.trim(), description: form.description.trim(), address: form.address.trim(), phone: form.phone.trim(), openingHours: form.openingHours.trim() };
     setBusy(true); setError('');
     try {
-      // Name, description, address, phone and cuisine are saved to the restaurant on the server; opening hours text and photos stay on this device.
+      // Store details and the uploaded logo/cover links are saved to the restaurant on the server.
       const result = await dispatch(savePartnerStoreProfile(profile));
       if (!result.ok) { setError(result.error); return; }
       dispatch(savePartnerProfile({ userKey, profile }));
-      if (newMedia.logo) dispatch(savePartnerDocument({ userKey, kind: 'logo', document: newMedia.logo }));
       navigation.goBack();
     } finally { setBusy(false); }
   }  return <PartnerLayout navigation={navigation} title="Edit restaurant profile" hasTabs={hasPartnerTabs} error={error} footer={<AppButton title="Save changes" disabled={busy} onPress={save} />}>

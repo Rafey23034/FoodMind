@@ -27,6 +27,7 @@ before(async t => {
   tokens.customer = tokenFor({ id: 1, role: 'customer' });
   tokens.partner = tokenFor({ id: 2, role: 'partner' });
   tokens.rider = tokenFor({ id: 3, role: 'rider' });
+  tokens.otherRider = tokenFor({ id: 4, role: 'rider' });
   server = http.createServer(app);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -92,12 +93,47 @@ test('stores an image under a random name and serves it back unchanged', async (
 test('riders can upload delivery proof and every role can upload an avatar', async () => {
   const proof = await upload({ token: tokens.rider, kind: 'proof', parts: [{ field: 'image', data: JPEG, type: 'image/jpeg', name: 'proof.jpeg' }] });
   assert.equal(proof.status, 201);
-  assert.match(proof.json.image.path, /^\/uploads\/proof\/[0-9a-f]{32}\.jpg$/);
+  assert.match(proof.json.image.path, /^\/api\/v1\/uploads\/proof\/[0-9a-f]{32}\.jpg$/);
   for (const role of ['customer', 'partner', 'rider']) {
     const avatar = await upload({ token: tokens[role], kind: 'avatar', parts: [{ field: 'image', data: WEBP, type: 'image/webp', name: 'me.webp' }] });
     assert.equal(avatar.status, 201, role);
     assert.match(avatar.json.image.path, /^\/uploads\/avatar\/[0-9a-f]{32}\.webp$/);
   }
+});
+
+test('delivery proof is private to the rider who uploaded it', async () => {
+  const proof = await upload({ token: tokens.rider, kind: 'proof', parts: [{ field: 'image', data: PNG, type: 'image/png', name: 'proof.png' }] });
+  assert.equal(proof.status, 201);
+  const { image } = proof.json;
+  assert.match(image.path, /^\/api\/v1\/uploads\/proof\/[0-9a-f]{32}\.png$/);
+  const file = path.basename(image.path);
+
+  const publicLink = await fetch(`${base}/uploads/proof/${file}`);
+  assert.equal(publicLink.status, 404, 'the public uploads folder never exposes proof');
+
+  const anonymous = await fetch(image.url);
+  assert.equal(anonymous.status, 401);
+
+  const customer = await fetch(image.url, { headers: { Authorization: `Bearer ${tokens.customer}` } });
+  assert.equal(customer.status, 403);
+
+  const otherRider = await fetch(image.url, { headers: { Authorization: `Bearer ${tokens.otherRider}` } });
+  assert.equal(otherRider.status, 404, 'another rider cannot read this proof');
+
+  const rider = await fetch(image.url, { headers: { Authorization: `Bearer ${tokens.rider}` } });
+  assert.equal(rider.status, 200);
+  assert.equal(rider.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(rider.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(Buffer.from(await rider.arrayBuffer()), PNG);
+});
+
+test('a rider can only attach proof they uploaded themselves', async () => {
+  const uploads = require('../src/services/uploads');
+  const proof = await upload({ token: tokens.rider, kind: 'proof', parts: [{ field: 'image', data: JPEG, type: 'image/jpeg', name: 'owned.jpg' }] });
+  assert.equal(proof.status, 201);
+  assert.equal(await uploads.assertOwnedProof('uid-3', proof.json.image.url), proof.json.image.url);
+  await assert.rejects(() => uploads.assertOwnedProof('uid-4', proof.json.image.url), error => error.status === 400 && error.code === 'INVALID_PROOF');
+  assert.equal(await uploads.assertOwnedProof('uid-4', 'https://fixtures.foodmind.test/proof.jpg'), 'https://fixtures.foodmind.test/proof.jpg');
 });
 
 test('the file extension comes from the image content, never from the client file name', async () => {
@@ -154,7 +190,7 @@ test('the static route only serves files from the upload folder', async () => {
   const outside = path.join(path.dirname(uploadDir), 'foodmind-outside.txt');
   fs.writeFileSync(outside, 'secret');
   try {
-    for (const target of ['/uploads/../foodmind-outside.txt', '/uploads/menu/..%2f..%2ffoodmind-outside.txt', '/uploads/%2e%2e/foodmind-outside.txt', '/uploads/', '/uploads/menu/']) {
+    for (const target of ['/uploads/../foodmind-outside.txt', '/uploads/menu/..%2f..%2ffoodmind-outside.txt', '/uploads/%2e%2e/foodmind-outside.txt', '/uploads/', '/uploads/menu/', '/uploads/proof/']) {
       const response = await new Promise((resolve, reject) => {
         http.get({ host: '127.0.0.1', port: server.address().port, path: target }, res => { res.resume(); resolve(res); }).on('error', reject);
       });

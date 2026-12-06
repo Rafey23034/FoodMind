@@ -24,7 +24,8 @@ function normalizeCart(items) {
 // are kept when the dish id matches; everything that matters for ordering (name, price, availability, add-ons) comes from the server.
 function apiMenuItemToLocal(item) {
   const base = (item.restaurantId == null || String(item.restaurantId) === restaurant.id ? findDish(String(item.id)) : null) || {};
-  return { ...base, id: String(item.id), restaurantId: String(item.restaurantId ?? restaurant.id), restaurant: item.restaurant ?? base.restaurant ?? restaurant.name, name: item.name, category: item.category || base.category || 'Menu', price: Number(item.price), description: item.description ?? base.description ?? '', tags: item.tags?.length ? item.tags : base.tags || [], rating: item.rating ?? base.rating ?? null, symbol: base.symbol || item.symbol, recommended: Boolean(item.isRecommended ?? base.recommended), available: item.isAvailable !== false, options: item.options || [], sortOrder: item.sortOrder };
+  const imageUrl = item.imageUrl || null;
+  return { ...base, id: String(item.id), restaurantId: String(item.restaurantId ?? restaurant.id), restaurant: item.restaurant ?? base.restaurant ?? restaurant.name, name: item.name, category: item.category || base.category || 'Menu', price: Number(item.price), description: item.description ?? base.description ?? '', tags: item.tags?.length ? item.tags : base.tags || [], rating: item.rating ?? base.rating ?? null, symbol: base.symbol || item.symbol, recommended: Boolean(item.isRecommended ?? base.recommended), available: item.isAvailable !== false, options: item.options || [], sortOrder: item.sortOrder, imageUrl, photoUri: imageUrl || base.photoUri || null };
 }
 // A restaurant document from GET /restaurants (or the realtime listener) in the shape the screens use. The bundled Urban Bites
 // record supplies its photo and any display field the server does not store; other restaurants use only what the server sent.
@@ -44,6 +45,9 @@ function apiRestaurantToLocal(doc) {
     address: doc.address || '',
     isOpen: doc.isOpen !== false,
     location: doc.location ?? null,
+    logoUrl: doc.logoUrl ?? bundled.logoUrl ?? null,
+    coverUrl: doc.coverUrl ?? bundled.coverUrl ?? null,
+    imageRef: doc.imageRef ?? bundled.imageRef ?? null,
   };
 }
 function ratingLabel(dish) { return dish?.rating ? String(dish.rating) : 'New'; }

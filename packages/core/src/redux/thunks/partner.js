@@ -110,7 +110,7 @@ function delayPartnerPickup(id, minutes = 5) {
 
 // ---------------------------------------------------------------- menu (/partner/menu*)
 // Only the fields the API accepts are sent; the server owns ids, ownership and status.
-const MENU_FIELDS = ['name', 'category', 'price', 'description', 'tags', 'options', 'available', 'recommended', 'sortOrder', 'imageRef', 'symbol'];
+const MENU_FIELDS = ['name', 'category', 'price', 'description', 'tags', 'options', 'available', 'recommended', 'sortOrder', 'imageRef', 'imageUrl', 'symbol'];
 const menuBody = item => Object.fromEntries(MENU_FIELDS.filter(field => item[field] !== undefined).map(field => [field, field === 'price' ? Math.round(Number(item.price)) : item[field]]));
 
 function savePartnerMenuItem(item) {
@@ -187,6 +187,8 @@ function savePartnerStoreProfile(profile) {
       phone: profile.phone?.trim() || null,
       ...(profile.cuisines?.length ? { cuisine: profile.cuisines.join(', ') } : {}),
       ...(profile.location ? { location: profile.location } : {}),
+      ...(profile.logoUrl ? { logoUrl: profile.logoUrl } : {}),
+      ...(profile.coverUrl ? { coverUrl: profile.coverUrl } : {}),
     };
     try {
       const { restaurant: store } = await api().partner.updateRestaurant(body);

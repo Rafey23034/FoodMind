@@ -49,7 +49,7 @@ function ProfileHeader({ onEdit }) {
   return <View>
     <View style={styles.identity}>
       <Pressable style={styles.avatar} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit profile">
-        {profile.photo ? <Image source={{ uri: profile.photo }} style={styles.photo} /> : <AppText variant="title" color={COLORS.primary}>{initials(user?.name)}</AppText>}
+        {user?.avatarUrl || profile.photo ? <Image source={{ uri: user?.avatarUrl || profile.photo }} style={styles.photo} /> : <AppText variant="title" color={COLORS.primary}>{initials(user?.name)}</AppText>}
         <View style={styles.editBadge}><FontAwesomeIcon icon={faPen} size={13} color={COLORS.white} /></View>
       </Pressable>
       <AppText variant="heading">{user?.name || 'FoodMind User'}</AppText>

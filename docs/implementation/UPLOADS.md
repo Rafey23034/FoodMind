@@ -20,17 +20,17 @@ Success, `201`:
              "path": "/uploads/menu/4ca48e20abce4a08aed386e3f1bef0ab.png", "url": "http://localhost:3001/uploads/menu/4ca48e20abce4a08aed386e3f1bef0ab.png" } }
 ```
 
-`url` is absolute, so it can be used where the API expects a web link, for example `proofPhotoUrl` on `POST /rider/orders/:id/delivered` (that field accepts `http(s)://` links). The image is then shown with a plain `<Image source={{ uri: url }} />`.
+`url` is absolute. Menu, store and avatar links are public and are saved on Firestore documents (`menuItems.imageUrl`, `restaurants.logoUrl`/`coverUrl`, `users.avatarUrl`) and shown with a plain `<Image source={{ uri: url }} />`. Delivery proof is private: it is written under `UPLOAD_DIR/proof/<ownerId>/` and its `path` is `/api/v1/uploads/proof/<file>` instead of a public `/uploads` link.
 
-Calling it from the apps (not wired into any screen yet):
+The apps upload through the shared helper, so screens never build the form themselves:
 
 ```js
-const form = new FormData();
-form.append('image', { uri, name: 'photo.jpg', type: 'image/jpeg' }); // React Native; on web append a File/Blob
-await fetch(`${API_URL}/api/v1/uploads/images?kind=proof`, { method: 'POST', headers: { Authorization: `Bearer ${idToken}` }, body: form });
+import { uploadImage } from '@foodmind/ui/src/redux/apiThunks';
+const result = await dispatch(uploadImage('proof', { uri, name: 'photo.jpg', mimeType: 'image/jpeg' }));
+if (result.ok) save(result.image.url); // only a link the server returned is ever stored
 ```
 
-Do not set `Content-Type` yourself; the runtime adds the multipart boundary.
+`uploadImage` returns `{ ok: true, image }`, `NOT_SIGNED_IN`, or `{ ok: false, error }`; a refused upload never becomes a local success. On web the picker's `data:`/`blob:` URI is read into a real Blob before sending. Do not set `Content-Type` yourself; the runtime adds the multipart boundary.
 
 ## Rules enforced by the API
 
@@ -50,7 +50,20 @@ Do not set `Content-Type` yourself; the runtime adds the multipart boundary.
 
 ## Serving
 
-`GET /uploads/<kind>/<file>` is served by `express.static` from the upload folder with `X-Content-Type-Options: nosniff`, a 7-day cache and no directory listing.
+`GET /uploads/<kind>/<file>` is served by `express.static` from the upload folder with `X-Content-Type-Options: nosniff`, a 7-day cache and no directory listing. `/uploads/proof` is blocked there on purpose.
+
+Delivery proof is read through `GET /api/v1/uploads/proof/:file` with an `Authorization` header. It requires a rider account and serves only the caller's own folder; unknown files and other riders' files are `404`. The response is `nosniff` with `Cache-Control: private, no-store`. The shared `ProofImage` uses native image headers or a temporary web object URL. Both send the token only to the configured API. `completeApiOrder` sends the stored private URL as `proofPhotoUrl`, and `POST /rider/orders/:id/delivered` refuses a private proof link the rider did not upload. External `http(s)` proof links (fixtures/legacy) are still accepted as metadata only.
+
+## Where uploads are used
+
+| Screen | Kind | Field saved |
+|---|---|---|
+| Edit profile (customer or rider) | `avatar` | `users.avatarUrl` |
+| Edit restaurant profile / approved onboarding logo | `store` | `restaurants.logoUrl` and `coverUrl` |
+| Add/edit menu item | `menu` | `menuItems.imageUrl` |
+| Complete delivery | `proof` | `orders.proofPhotoUrl` (private link) |
+
+Identity and business documents in onboarding remain fixture references in `apps/api/src/repos/applications.js`; only images use this endpoint.
 
 ## Configuration (`apps/api/.env`)
 
@@ -63,6 +76,6 @@ Do not set `Content-Type` yourself; the runtime adds the multipart boundary.
 ## Limitations (deliberate, for a course project)
 
 - **Local disk, not Cloud Storage.** Cloud Storage for Firebase needs the paid (Blaze) plan and billing must stay off, so files live on the machine that runs the API. They are lost if that machine or folder is replaced, and they are not shared between several API instances.
-- **Public by link.** Anyone who has the (unguessable) URL can view the image; there is no per-user access check on `GET /uploads/...`. Do not upload sensitive real documents; use fixtures.
-- Uploads are not linked to Firestore documents and orphaned files are never cleaned up. Saving an uploaded URL on a menu item, store or profile needs those routes to accept the field (today only `proofPhotoUrl` accepts a link).
+- **Public by link, except proof.** Anyone who has an (unguessable) menu/store/avatar URL can view the image; proof is the exception and needs the rider's token. Do not upload sensitive real documents; use fixtures.
+- Uploads are not cleaned up when a menu item, store, profile or order is deleted, so orphaned files can remain. There is no image resizing or re-encoding.
 - No rate limit beyond the size and one-file limits.

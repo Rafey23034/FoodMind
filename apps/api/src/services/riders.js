@@ -1,5 +1,6 @@
 const repos = require('../repos');
 const dispatch = require('../repos/dispatch');
+const uploads = require('./uploads');
 const { HttpError } = require('../errors');
 
 // Rider actions. The customer's and restaurant's screens follow along through their Firestore listeners (orders, deliveryLocations, offers).
@@ -51,7 +52,9 @@ async function pickup(riderId, orderId, code) {
 }
 
 async function delivered(riderId, orderId, proofPhotoUrl) {
-  return repos.orders.transitionOrder({ orderId, actor: { role: 'rider', id: riderId }, to: 'delivered', proofPhotoUrl });
+  // A private proof link must point at a file this rider uploaded; other http(s) links stay metadata only.
+  const proof = await uploads.assertOwnedProof(riderId, proofPhotoUrl);
+  return repos.orders.transitionOrder({ orderId, actor: { role: 'rider', id: riderId }, to: 'delivered', proofPhotoUrl: proof });
 }
 
 module.exports = { setOnline, ping, respond, pickup, delivered };

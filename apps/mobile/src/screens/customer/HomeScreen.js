@@ -5,7 +5,7 @@ import ChevronIcon from '../../components/icons/ChevronIcon';
 import DownIcon from '../../components/icons/DownIcon';
 import SearchIcon from '../../components/icons/SearchIcon';
 import StarIcon from '../../components/icons/StarIcon';
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import AppText from '@foodmind/ui/src/components/AppText';
@@ -49,7 +49,7 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.locationLine}><AppText style={styles.location} numberOfLines={1}>{address ? `${address.label} · ${address.city}` : 'Choose an address'}</AppText><DownIcon /></View>
         </Pressable>
         <Pressable onPress={() => openProfile(navigation)} style={styles.avatar} accessibilityRole="button" accessibilityLabel="Open profile">
-          <AppText style={styles.bold}>{initials(user?.name)}</AppText>
+          {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} accessibilityIgnoresInvertColors /> : <AppText style={styles.bold}>{initials(user?.name)}</AppText>}
         </Pressable>
       </View>
 
@@ -129,7 +129,8 @@ const styles = StyleSheet.create({
   locationLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   location: { ...TYPOGRAPHY.body, fontWeight: '700', flexShrink: 1 },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  avatar: { backgroundColor: COLORS.primaryLight, borderRadius: RADIUS.pill, width: 42, height: 42, justifyContent: 'center', alignItems: 'center' },
+  avatar: { backgroundColor: COLORS.primaryLight, borderRadius: RADIUS.pill, width: 42, height: 42, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
+  avatarImage: { width: 42, height: 42, borderRadius: RADIUS.pill },
   searchRow: { flexDirection: 'row', height: 56, backgroundColor: COLORS.surface, borderColor: COLORS.border, borderWidth: 1, borderRadius: RADIUS.lg, alignItems: 'center', paddingLeft: 7, paddingRight: 6, marginBottom: 20, gap: SPACING.sm },
   searchIconWrap: { width: 40, height: 40, backgroundColor: COLORS.primaryLight, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
   searchInput: { ...TYPOGRAPHY.small, flex: 1, color: COLORS.text, paddingVertical: 10 },

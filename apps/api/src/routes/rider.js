@@ -19,7 +19,7 @@ const pingSchema = z.object({
 });
 const respondSchema = z.object({ action: z.enum(['accept', 'decline']) });
 const pickupSchema = z.object({ code: z.string().trim().min(1).max(10) });
-// Proof of delivery is metadata only for now: a link or a fixture reference, never an upload.
+// Proof of delivery is a web link: an uploaded private proof (see /uploads/proof) or a legacy/fixture reference.
 const deliveredSchema = z.object({
   proofPhotoUrl: z.string().trim().max(500).regex(/^(https?:\/\/|fixture:)\S+$/, 'Use a web link or a fixture reference.').optional().nullable(),
 });

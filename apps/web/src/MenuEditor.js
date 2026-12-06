@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
-import { archivePartnerMenuItem, savePartnerMenuItem, selectMenuCategories, selectMenuItems } from '@foodmind/core';
+import { archivePartnerMenuItem, savePartnerMenuItem, selectMenuCategories, selectMenuItems, uploadImage } from '@foodmind/core';
 import { Link, useBrowser } from './browser';
 import { confirmAction } from './shared-adapters';
 
@@ -14,11 +14,23 @@ export default function MenuEditor({ route }) {
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState(existing?.imageUrl || null);
+  const [uploading, setUploading] = useState(false);
   const back = '/partner/menu';
   if (id && !existing) return <p>Item not found. <Link to={back}>Back to Menu</Link></p>;
+  async function choosePhoto(event) {
+    const file = event.target.files?.[0];
+    if (!file || busy || uploading) return;
+    setUploading(true); setError('');
+    try {
+      const result = await dispatch(uploadImage('menu', file));
+      if (!result.ok) { setError(result.error); return; }
+      setPhoto(result.image.url); setDirty(true);
+    } finally { setUploading(false); }
+  }
   async function save(event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || uploading) return;
     const form = new FormData(event.currentTarget);
     const get = name => String(form.get(name) ?? '').trim();
     const typed = get('newCategory');
@@ -30,6 +42,7 @@ export default function MenuEditor({ route }) {
       const result = await dispatch(savePartnerMenuItem({
         id: existing?.id, name: get('name'), category, price, description: get('description'),
         recommended: form.has('recommended'), available: form.has('available'),
+        ...(photo && /^https?:\/\//.test(photo) ? { imageUrl: photo } : {}),
       }));
       if (!result.ok) { setError(result.error); return; }
       go(back, true);
@@ -48,15 +61,16 @@ export default function MenuEditor({ route }) {
       <label>Description<textarea name="description" defaultValue={existing?.description} /></label>
     </section>
     <div><section className="fw-panel"><h2>Dish photo</h2>
-      <FoodThumbnail dishId={id} symbol={existing?.symbol} size={112} />
-      <p className="fw-muted">Photo upload is not available yet.</p>
+      {photo ? <img src={photo} alt="Dish photo" width="112" height="112" style={{ objectFit: 'cover', borderRadius: 12 }} /> : <FoodThumbnail dishId={id} symbol={existing?.symbol} size={112} />}
+      <label>Choose a photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} disabled={busy || uploading} /></label>
+      {uploading && <p className="fw-muted">Uploading photo…</p>}
     </section><section className="fw-panel"><h2>Menu display</h2>
       {[['available', 'Available', existing ? existing.available !== false : true], ['recommended', 'Recommended', existing?.recommended]].map(([name, label, value]) => <label className="fw-toggle" key={name}><input type="checkbox" name={name} defaultChecked={Boolean(value)} />{label}</label>)}
     </section></div>
     <div className="fw-form-footer fw-wide">{error && <span role="alert" className="fw-error">{error}</span>}
       {existing && <button type="button" onClick={() => confirmAction({ title: `Delete ${existing.name}?`, message: 'Customers will no longer see this dish. Past orders keep their details.', confirmLabel: 'Delete', onConfirm: remove })}>Delete</button>}
       <button type="button" onClick={() => dirty ? confirmAction({ title: 'Discard changes?', confirmLabel: 'Discard', onConfirm: () => go(back, true) }) : go(back, true)}>Cancel</button>
-      <button className="fw-primary" disabled={busy}>{busy ? 'Saving…' : existing ? 'Save Changes' : 'Add Item'}</button>
+      <button className="fw-primary" disabled={busy || uploading}>{busy ? 'Saving…' : existing ? 'Save Changes' : 'Add Item'}</button>
     </div>
   </form>;
 }

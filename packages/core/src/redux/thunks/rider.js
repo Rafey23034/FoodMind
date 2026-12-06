@@ -27,6 +27,7 @@ function riderDeliveryFromOrder(order) {
     pickupCode: null, // the restaurant shows the code, the rider types it in: the API never sends it to the rider
     status: local.dbStatus === 'picked_up' ? 'to-customer' : 'to-pickup',
     proofUri: null,
+    proofUrl: order.proofPhotoUrl ?? null,
     isApi: true,
     restaurantLocation: order.restaurantLocation ?? null,
     destination: order.destination ?? null,
@@ -52,6 +53,7 @@ function riderHistoryFromOrder(order) {
     completedAt: order.deliveredAt || order.updatedAt || order.createdAt,
     status: 'Delivered',
     rating: null,
+    proofUrl: order.proofPhotoUrl ?? null,
     isApi: true,
   };
 }
@@ -102,6 +104,7 @@ function syncRiderData() {
         const delivery = riderDeliveryFromOrder(active.order);
         if (current?.id === delivery.id) {
           delivery.proofUri = current.proofUri;
+          delivery.proofUrl = current.proofUrl || delivery.proofUrl;
           if (current.status === 'arrived') delivery.status = 'arrived';
         }
         dispatch(setRiderActiveDelivery({ userKey: key, delivery }));
@@ -172,14 +175,14 @@ function pickupApiOrder(orderId, code) {
   };
 }
 
-// Proof of delivery is metadata only: a photo taken on the device is recorded as a fixture reference, never uploaded.
+// Completion carries the private proof link the rider uploaded (if any); it is never a made-up local reference.
 function completeApiOrder(orderId) {
   return async (dispatch, getState) => {
     if (!hasApiSession()) return NOT_SIGNED_IN;
     const user = currentUser(getState);
     const active = selectRiderAccount(getState()).activeDelivery;
     try {
-      await api().rider.delivered(orderId, active?.proofUri ? `fixture:delivery-proof-${orderId}` : undefined);
+      await api().rider.delivered(orderId, active?.id === String(orderId) ? active.proofUrl || undefined : undefined);
       if (sameAccount(getState, user)) {
         dispatch(completeRiderDelivery({ userKey: userKey(user), at: new Date().toISOString() }));
         dispatch(syncRiderData());

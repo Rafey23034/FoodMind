@@ -48,7 +48,7 @@ Derived from current checkout (`apps/web/src/routes.js`, `apps/mobile/src/naviga
 | Rider | `RIDER_CONFIRM_PICKUP` | `/rider/deliveries/:deliveryId/confirm-pickup` | Preserve actions and guards; verify both platforms | Pending |
 | Rider | `RIDER_TO_CUSTOMER` | `/rider/deliveries/:deliveryId/drop-off` | Preserve actions and guards; verify both platforms | Pending |
 | Rider | `RIDER_UPDATE_STATUS` | `/rider/deliveries/:deliveryId/progress` | Preserve actions and guards; verify both platforms | Pending |
-| Rider | `RIDER_PROOF` | `/rider/deliveries/:deliveryId/proof` | FM-018: proof fixture / correct status | Pending |
+| Rider | `RIDER_PROOF` | `/rider/deliveries/:deliveryId/proof` | FM-018: optional private upload / correct status | API emulator verified; UI walkthrough pending |
 | Rider | `RIDER_COMPLETED` | `/rider/deliveries/:deliveryId/completed` | Preserve actions and guards; verify both platforms | Pending |
 | Rider | `RIDER_RATE` | `/rider/deliveries/:deliveryId/rate` | Preserve actions and guards; verify both platforms | Pending |
 | Rider | `RIDER_EARNINGS` | `/rider/earnings` | FM-010: restore weekly chart and reconcile KPI | Pending |
@@ -67,4 +67,4 @@ Derived from current checkout (`apps/web/src/routes.js`, `apps/mobile/src/naviga
 Record mobile and web actions, authorization, persistent data source, loading/error behavior, deep-link result and actual evidence per row as implementation advances. If a desktop workspace combines steps, map all previous capabilities and URLs to reachable states instead of deleting them. Native layouts are not required to match desktop. Account settings should be implemented rather than silently aliased; weekly rider earnings chart must be restored. No Match may remain integrated into search. Partner preview must not mutate live customer or partner data. Keep old redirects where useful. Confirm unused screens are unreachable and not imported before deletion.
 
 ### Repair evidence (2026-12-06)
-The existing screen inventory and routes were preserved. This repair connected functional behavior to shared Firestore and REST services, not visual redesign. Order lists/tracking, partner menu/store, rider offers/history, reward reads and simulated map location have source-level integration changes on both platforms. No new feature-parity row is runtime-verified: browser and native walks still need to be performed using DEMO_SETUP.md. Actual uploads, native GPS, multi-restaurant browsing, vouchers/support and other previously incomplete capabilities remain open.
+The existing screen inventory and routes were preserved. Order lists/tracking, partner menu/store, rider offers/history, reward reads and simulated map location have source-level integration changes on both platforms. Image uploads are wired on both platforms, and proof ownership and persistence are verified in the API emulator. Browser and native walkthroughs still need to be performed using DEMO_SETUP.md.

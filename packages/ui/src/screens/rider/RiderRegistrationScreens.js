@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useDispatch } from 'react-redux';
 import RiderLayout from '../../components/rider/RiderLayout';
 import useRider from '../../components/rider/useRider';
@@ -8,7 +8,7 @@ import AppButton from '../../components/AppButton';
 import AppText from '../../components/AppText';
 import { Chip, Notice, ui } from '../../components/customer/ui';
 import { saveRiderDocument, saveRiderProfile, riderApplicationProblem, RIDER_DOCUMENTS } from '../../redux/riderSlice';
-import { simulateRiderApproval, submitRiderApplication, syncRiderData, updateAccountProfile } from '../../redux/apiThunks';
+import { simulateRiderApproval, submitRiderApplication, syncRiderData, updateAccountProfile, uploadImage } from '../../redux/apiThunks';
 import { chooseRiderDocument } from '../../utils/riderMedia';
 import { routes } from '../../navigation/routes';
 import Icon from '../../components/Icon';
@@ -116,18 +116,36 @@ export function RiderEditProfileScreen({ navigation }) {
   const rider = useRider();
   const [form, setForm] = useState(rider.profile);
   const [error, setError] = useState('');
+  const [avatar, setAvatar] = useState(undefined);
+  const [busy, setBusy] = useState(false);
   const field = key => value => setForm(previous => ({ ...previous, [key]: value }));
+  async function chooseAvatar() {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      const photo = await chooseRiderDocument('profilePhoto');
+      if (!photo) return;
+      const result = await dispatch(uploadImage('avatar', photo));
+      if (!result.ok) { setError(result.error); return; }
+      setAvatar(result.image.url);
+    } catch { setError('Could not open that photo.'); }
+    finally { setBusy(false); }
+  }
   async function save() {
+    if (busy) return;
     if (!form.fullName?.trim() || !form.phone?.trim() || !form.city?.trim()) { setError('Enter your name, mobile number and city.'); return; }
     if (!/^\+?[\d\s()-]{7,20}$/.test(form.phone.trim())) { setError('Enter a valid mobile number.'); return; }
-    // Name and phone are saved to the account on the server; city and vehicle stay in this rider profile on the device.
-    const result = await dispatch(updateAccountProfile({ name: form.fullName.trim(), phone: form.phone.trim() }));
-    if (!result.ok) { setError(result.error); return; }
-    dispatch(saveRiderProfile({ userKey: rider.userKey, profile: { ...form, fullName: form.fullName.trim(), phone: form.phone.trim(), city: form.city.trim(), email: rider.profile.email } }));
-    navigation.goBack();
+    setBusy(true); setError('');
+    try {
+      const result = await dispatch(updateAccountProfile({ name: form.fullName.trim(), phone: form.phone.trim(), avatarUrl: avatar }));
+      if (!result.ok) { setError(result.error); return; }
+      dispatch(saveRiderProfile({ userKey: rider.userKey, profile: { ...form, fullName: form.fullName.trim(), phone: form.phone.trim(), city: form.city.trim(), email: rider.profile.email } }));
+      navigation.goBack();
+    } finally { setBusy(false); }
   }
-  return <RiderLayout navigation={navigation} title="Edit Rider Profile" subtitle="Update your account information" error={error} footer={<AppButton title="Save Profile Changes" onPress={save} />}>
-    <View style={styles.profilePhoto}><View style={styles.photoCircle}><AppText variant="title" color={COLORS.primary}>{initials(form.fullName, 'R')}</AppText></View><AppButton title="Change profile photo" variant="outline" onPress={() => navigation.navigate(routes.RIDER_DOCUMENTS_VEHICLE)} /></View>
+  const photo = avatar || rider.avatarUrl || rider.documents.profilePhoto?.uri;
+  return <RiderLayout navigation={navigation} title="Edit Rider Profile" subtitle="Update your account information" error={error} footer={<AppButton title="Save Profile Changes" onPress={save} disabled={busy} />}>
+    <View style={styles.profilePhoto}><View style={styles.photoCircle}>{photo ? <Image source={{ uri: photo }} style={styles.photoCircle} /> : <AppText variant="title" color={COLORS.primary}>{initials(form.fullName, 'R')}</AppText>}</View><AppButton title="Change profile photo" variant="outline" onPress={chooseAvatar} disabled={busy} /></View>
     <AppInput label="FULL NAME" placeholder="Your full name" value={form.fullName} onValueChange={field('fullName')} autoCapitalize="words" />
     <AppInput label="MOBILE NUMBER" placeholder="0300 1234567" keyboardType="phone-pad" value={form.phone} onValueChange={field('phone')} />
     <AppInput label="EMAIL ADDRESS" value={rider.profile.email} editable={false} />

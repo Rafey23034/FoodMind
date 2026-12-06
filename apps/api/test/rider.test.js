@@ -1,8 +1,16 @@
-const { describe, it } = require('node:test');
+const { after, describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { SKIP, uniqueSpot, near, startApi, signUp, newRider, worldAt, placeOrder } = require('./rider-helpers');
 
 process.env.RIDER_LOCATION_MIN_INTERVAL_MS = '0';
+if (!SKIP) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foodmind-rider-proof-'));
+  process.env.UPLOAD_DIR = dir;
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+}
 
 describe('rider routes (Auth + Firestore emulators)', { skip: SKIP }, () => {
   const { adminDb } = require('../src/firebase');
@@ -10,9 +18,9 @@ describe('rider routes (Auth + Firestore emulators)', { skip: SKIP }, () => {
   const dispatch = require('../src/repos/dispatch');
 
   async function setup(t, { spot = uniqueSpot() } = {}) {
-    const { call } = await startApi(t);
+    const { base, call } = await startApi(t);
     const { w, partner } = await worldAt(spot);
-    return { call, spot, w, partner };
+    return { base, call, spot, w, partner };
   }
   const as = user => ({ token: user.token });
   const ping = (call, rider, point, extra = {}) => call('/rider/location', { method: 'POST', token: rider.token, body: { lat: point.lat, lng: point.lng, ...extra } });
@@ -161,8 +169,8 @@ describe('rider routes (Auth + Firestore emulators)', { skip: SKIP }, () => {
   });
 
   describe('delivery lifecycle', () => {
-    it('accept, pickup with the code, live location, delivered with proof metadata, earnings', async t => {
-      const { call, spot, w, partner } = await setup(t);
+    it('accept, pickup with the code, live location, delivered with private proof, earnings', async t => {
+      const { base, call, spot, w, partner } = await setup(t);
       const rider = await newRider(call);
       const other = await newRider(call, { name: 'Other Rider' });
       await goOnline(call, rider, near(spot, 150));
@@ -224,15 +232,29 @@ describe('rider routes (Auth + Firestore emulators)', { skip: SKIP }, () => {
       for (const proofPhotoUrl of ['javascript:alert(1)', 'C:\\photos\\x.jpg', `https://example.test/${'a'.repeat(600)}`]) {
         assert.equal((await call(`/rider/orders/${order.id}/delivered`, { method: 'POST', token: rider.token, body: { proofPhotoUrl } })).status, 400, proofPhotoUrl.slice(0, 20));
       }
-      const delivered = await call(`/rider/orders/${order.id}/delivered`, { method: 'POST', token: rider.token, body: { proofPhotoUrl: 'https://fixtures.foodmind.test/proof.jpg' } });
+      async function uploadProof(token) {
+        const form = new FormData();
+        const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+        form.append('image', new Blob([png], { type: 'image/png' }), 'proof.png');
+        const response = await fetch(`${base}/uploads/images?kind=proof`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+        assert.equal(response.status, 201);
+        return (await response.json()).image.url;
+      }
+      const foreignProof = await uploadProof(other.token);
+      const refused = await call(`/rider/orders/${order.id}/delivered`, { method: 'POST', token: rider.token, body: { proofPhotoUrl: foreignProof } });
+      assert.equal(refused.status, 400);
+      assert.equal(refused.json.code, 'INVALID_PROOF');
+      const proofPhotoUrl = await uploadProof(rider.token);
+      const delivered = await call(`/rider/orders/${order.id}/delivered`, { method: 'POST', token: rider.token, body: { proofPhotoUrl } });
       assert.equal(delivered.status, 200);
       assert.equal(delivered.json.order.dbStatus, 'delivered');
-      assert.equal(delivered.json.order.proofPhotoUrl, 'https://fixtures.foodmind.test/proof.jpg');
+      assert.equal(delivered.json.order.proofPhotoUrl, proofPhotoUrl);
       assert.equal(delivered.json.order.isPaid, true);
       assert.equal((await call(`/rider/orders/${order.id}/delivered`, { method: 'POST', token: rider.token, body: {} })).status, 409);
 
       assert.deepEqual((await call('/rider/orders/active', as(rider))).json, { order: null });
       const list = (await call('/rider/orders', as(rider))).json.orders;
+      assert.equal(list[0].proofPhotoUrl, proofPhotoUrl);
       assert.deepEqual(list.map(item => [item.id, item.dbStatus]), [[order.id, 'delivered']]);
       assert.deepEqual((await call('/rider/orders', as(other))).json, { orders: [] });
 

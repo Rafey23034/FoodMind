@@ -24,7 +24,7 @@ jest.mock('@foodmind/ui/src/services/api', () => {
   class ApiError extends Error { constructor(message, status = 0, details, code) { super(message); this.status = status; this.code = code; } }
   const fns = names => Object.fromEntries(names.map(name => [name, jest.fn()]));
   return { API_ENABLED: true, API_ORIGIN: 'http://localhost:3001', ApiError, hasApiSession: jest.fn(() => true), getCachedIdToken: jest.fn(() => null), setTokenProvider: jest.fn(), orderMapSource: jest.fn(() => null),
-    api: { auth: fns(['me']), applications: fns(['submit', 'me', 'demoApprove']), partner: fns(['restaurant', 'orders', 'order', 'menu', 'accept', 'reject', 'ready', 'delay', 'availability', 'createMenuItem', 'updateMenuItem', 'setMenuItemAvailability', 'archiveMenuItem', 'updateRestaurant']) } };
+    api: { auth: fns(['me']), uploads: fns(['image']), applications: fns(['submit', 'me', 'demoApprove']), partner: fns(['restaurant', 'orders', 'order', 'menu', 'accept', 'reject', 'ready', 'delay', 'availability', 'createMenuItem', 'updateMenuItem', 'setMenuItemAvailability', 'archiveMenuItem', 'updateRestaurant']) } };
 });
 jest.mock('@foodmind/ui/src/utils/partnerMedia', () => ({ choosePartnerDocument: jest.fn(), choosePartnerPhotos: jest.fn(), fileSize: () => '1 KB' }));
 const userKey = 'partner@food.com';
@@ -187,14 +187,17 @@ test('status quick actions delay the pickup and mark the order on the way', asyn
   await close(tree);
 });
 
-test('editing the store profile saves the restaurant on the server and keeps the chosen cover photo on this device', async () => {
+test('editing the store profile uploads the cover and saves the returned link', async () => {
+  const coverUrl = 'https://api.foodmind.test/uploads/store/cover.jpg';
+  api.uploads.image.mockResolvedValueOnce({ image: { url: coverUrl } });
   api.partner.updateRestaurant.mockImplementation(async body => ({ restaurant: { id: 'urban-bites', ...body } }));
   const { tree, store, nav } = await mount('EditRestaurantProfileScreen');
   await input(tree, 'Your restaurant name', 'Urban Bites Kitchen');
   await pressLabel(tree, 'Change cover or logo'); await press(tree, 'Change cover');
   await press(tree, 'Save changes');
-  expect(api.partner.updateRestaurant).toHaveBeenCalledWith(expect.objectContaining({ name: 'Urban Bites Kitchen', address: 'Johar Town, Lahore' }));
-  expect(selectPartnerAccount(store.getState()).profile).toMatchObject({ name: 'Urban Bites Kitchen', coverUri: 'file://cover.jpg' });
+  expect(api.uploads.image).toHaveBeenCalledWith('store', expect.objectContaining({ uri: 'file://cover.jpg' }));
+  expect(api.partner.updateRestaurant).toHaveBeenCalledWith(expect.objectContaining({ name: 'Urban Bites Kitchen', address: 'Johar Town, Lahore', coverUrl }));
+  expect(selectPartnerAccount(store.getState()).store).toMatchObject({ coverUrl });
   expect(nav.goBack).toHaveBeenCalled(); await close(tree);
 });
 

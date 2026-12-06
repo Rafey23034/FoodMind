@@ -176,7 +176,7 @@ function AccountPage() {
   const initials = (user.name || 'FM').split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
   return <div className="fw-split fw-account-split">
     <section className="fw-panel fw-account-card">
-      <div className="fw-account-head">{profile.photo ? <img className="fw-avatar" src={profile.photo} alt="Profile photo" /> : <span className="fw-avatar fw-avatar-fallback" aria-hidden="true">{initials}</span>}
+      <div className="fw-account-head">{user.avatarUrl || profile.photo ? <img className="fw-avatar" src={user.avatarUrl || profile.photo} alt="Profile photo" /> : <span className="fw-avatar fw-avatar-fallback" aria-hidden="true">{initials}</span>}
         <div><span className="fw-badge">FoodMind Member</span><h2>{user.name || 'FoodMind User'}</h2><p className="fw-muted">{user.email}</p></div>
       </div>
       <div className="fw-account-links"><Link to={`${base}/orders`}><strong>{orders.length}</strong> Orders</Link><Link to={`${base}/account/reviews`}><strong>{reviews.length}</strong> Reviews</Link><Link to={`${base}/account/rewards`}><strong>{points}</strong> Points</Link></div>

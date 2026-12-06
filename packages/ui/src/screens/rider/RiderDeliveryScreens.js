@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
 import { faLocationDot, faCheck, faBox, faMotorcycle } from '@fortawesome/free-solid-svg-icons';
@@ -11,7 +11,8 @@ import AppButton from '../../components/AppButton';
 import AppInput from '../../components/AppInput';
 import { EmptyState, Notice, ui } from '../../components/customer/ui';
 import { advanceRiderDelivery, saveRiderProof } from '../../redux/riderSlice';
-import { completeApiOrder, pickupApiOrder } from '../../redux/apiThunks';
+import { completeApiOrder, pickupApiOrder, uploadImage } from '../../redux/apiThunks';
+import ProofImage from '../../components/rider/ProofImage';
 import { chooseRiderProof } from '../../utils/riderMedia';
 import { riderRequestById } from '../../data/riderRequests';
 import { formatPrice } from '../../data/catalog';
@@ -26,7 +27,7 @@ const STEP = { 'to-pickup': { number: 1, route: routes.RIDER_TO_PICKUP, action: 
   'to-customer': { number: 2, route: routes.RIDER_TO_CUSTOMER, action: 'Continue to Customer' },
   arrived: { number: 3, route: routes.RIDER_PROOF, action: 'Complete Delivery' } };
 function activeFor(rider, route) {
-  if (route?.params?.deliveryId && rider.activeDelivery?.id === route.params.deliveryId) return rider.activeDelivery;
+  if (route?.params?.deliveryId && rider.activeDelivery?.id !== route.params.deliveryId) return null;
   return rider.activeDelivery || null;
 }
 
@@ -119,27 +120,33 @@ export function RiderProofScreen({ navigation, route }) {
   const [completing, setCompleting] = useState(false);
   const [error, setError] = useState('');
   async function chooseProof() {
+    if (!active || busy || completing) return;
     setBusy(true); setError('');
-    try { const photo = await chooseRiderProof(); if (photo) dispatch(saveRiderProof({ userKey: rider.userKey, uri: photo.uri })); }
-    catch (problem) { setError('Could not keep that photo. Please try again.'); }
+    try {
+      const photo = await chooseRiderProof();
+      if (!photo) return;
+      const uploaded = await dispatch(uploadImage('proof', photo));
+      if (!uploaded.ok) { setError(uploaded.error); return; }
+      dispatch(saveRiderProof({ userKey: rider.userKey, deliveryId: active.id, url: uploaded.image.url }));
+    } catch (problem) { setError('Could not upload that photo. Please try again.'); }
     finally { setBusy(false); }
   }
   async function complete() {
-    if (!active || completing) return;
+    if (!active || busy || completing) return;
     setCompleting(true);
     const result = await dispatch(completeApiOrder(active.id));
     setCompleting(false);
     if (!result.ok) { setError(result.error); return; }
     navigation.replace(routes.RIDER_COMPLETED, { deliveryId: active.id });
   }
-  return <RiderLayout navigation={navigation} title="Complete Delivery" subtitle={active ? `Order #${active.orderId}` : ''} hasTabs={false} error={error} footer={active ? <><AppButton title={completing ? 'Completing…' : '✓ Confirm Order Delivered'} onPress={complete} disabled={completing} /><AppText variant="caption" color={COLORS.textSecondary} style={ui.center}>You can deliver without adding a photo.</AppText></> : null}>
+  return <RiderLayout navigation={navigation} title="Complete Delivery" subtitle={active ? `Order #${active.orderId}` : ''} hasTabs={false} error={error} footer={active ? <><AppButton title={completing ? 'Completing…' : '✓ Confirm Order Delivered'} onPress={complete} disabled={busy || completing} /><AppText variant="caption" color={COLORS.textSecondary} style={ui.center}>You can deliver without adding a photo.</AppText></> : null}>
     {!active ? <EmptyState title="Delivery not found">Return to your active delivery.</EmptyState> : <>
       <View style={styles.completeIcon}><FontAwesomeIcon icon={faBox} size={28} color={COLORS.primary} /></View><AppText variant="title" style={ui.center}>Almost done!</AppText><AppText variant="small" color={COLORS.textSecondary} style={ui.center}>Confirm that the customer received the order.</AppText>
       <View style={ui.card}><AppText style={ui.bold}>Delivery method</AppText><View style={ui.between}><AppText variant="small">Handed to customer</AppText><Icon name="check" size={16} color={COLORS.success} /></View><AppText style={ui.bold}>Proof of delivery</AppText>
-        {active.proofUri ? <Image source={{ uri: active.proofUri }} style={styles.proofPreview} /> : null}
-        <AppButton title={busy ? 'Opening photos…' : 'Add delivery photo (optional)'} variant="outline" onPress={chooseProof} disabled={busy} />
+        <ProofImage url={active.proofUrl} style={styles.proofPreview} />
+        <AppButton title={busy ? 'Uploading photo…' : 'Add delivery photo (optional)'} variant="outline" onPress={chooseProof} disabled={busy || completing} />
       </View>
-      <Notice title="Customer privacy">Photos stay on this device and are not uploaded. Only a demo reference is recorded with the delivery.</Notice>
+      <Notice title="Proof privacy">Your delivery photo is uploaded privately and can only be viewed from your rider account.</Notice>
     </>}
   </RiderLayout>;
 }
@@ -153,7 +160,7 @@ export function RiderCompletedScreen({ navigation, route }) {
       <View style={ui.card}><AppText variant="caption" color={COLORS.textSecondary}>YOUR EARNINGS</AppText><AppText variant="title" color={COLORS.success}>{formatPrice(delivery.earnings)}</AppText><View style={ui.between}><AppText variant="caption" color={COLORS.textSecondary}>Delivered from</AppText><AppText variant="caption" style={ui.bold}>{delivery.restaurant}</AppText></View></View>
       <View style={[ui.card, ui.between]}><AppText variant="small" style={ui.bold}>Great job, {rider.profile.fullName?.split(' ')[0] || 'Rider'}!</AppText><AppText variant="caption" color={COLORS.textSecondary}>Rate customer</AppText></View>
       <AppButton title="Rate This Delivery" variant="outline" onPress={() => navigation.navigate(routes.RIDER_RATE, { deliveryId: delivery.id })} />
-      {delivery.proofUri ? <Image source={{ uri: delivery.proofUri }} style={styles.proofPreview} /> : null}
+      <ProofImage url={delivery.proofUrl} style={styles.proofPreview} />
     </>}
   </RiderLayout>;
 }

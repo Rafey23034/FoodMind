@@ -18,6 +18,7 @@ export function attachAppRealtime(store) {
       const delivery = order ? riderDeliveryFromOrder(order) : null;
       if (delivery && old?.id === delivery.id) {
         delivery.proofUri = old.proofUri ?? null;
+        delivery.proofUrl = old.proofUrl ?? delivery.proofUrl;
         if (old.status === 'arrived' && delivery.status === 'to-customer') delivery.status = 'arrived';
       }
       store.dispatch(setRiderActiveDelivery({ userKey: userKey(user), delivery }));

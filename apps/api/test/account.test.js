@@ -2,21 +2,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EMULATORS_SKIP, suffix, startApi, seedRestaurant, seedItem } = require('./helpers/emulator-api');
 
-test('profile: only name and phone can change, the role is immutable', { skip: EMULATORS_SKIP }, async t => {
+test('profile: name, phone and avatar can change, the role is immutable', { skip: EMULATORS_SKIP }, async t => {
   const { call, signUp } = await startApi(t);
   const cara = await signUp('customer', 'Cara Diner');
 
   assert.equal((await call('/account/profile', { method: 'PATCH', body: { name: 'No Token' } })).status, 401);
 
-  const updated = await call('/account/profile', { method: 'PATCH', token: cara.token, body: { name: '  Cara Khan ', phone: '+92 300 1234567' } });
+  const avatarUrl = 'https://fixtures.foodmind.test/uploads/avatar/profile.png';
+  const updated = await call('/account/profile', { method: 'PATCH', token: cara.token, body: { name: '  Cara Khan ', phone: '+92 300 1234567', avatarUrl } });
   assert.equal(updated.status, 200);
   assert.deepEqual(updated.json.user, {
-    id: cara.uid, name: 'Cara Khan', email: cara.email, role: 'customer', phone: '+92 300 1234567', avatarUrl: null, approvalStatus: 'approved',
+    id: cara.uid, name: 'Cara Khan', email: cara.email, role: 'customer', phone: '+92 300 1234567', avatarUrl, approvalStatus: 'approved',
   });
   assert.deepEqual((await call('/auth/me', { token: cara.token })).json.user, updated.json.user);
 
-  const cleared = await call('/account/profile', { method: 'PATCH', token: cara.token, body: { phone: null } });
+  const cleared = await call('/account/profile', { method: 'PATCH', token: cara.token, body: { phone: null, avatarUrl: null } });
   assert.equal(cleared.json.user.phone, null);
+  assert.equal(cleared.json.user.avatarUrl, null);
   assert.equal(cleared.json.user.name, 'Cara Khan');
 
   for (const body of [{ role: 'rider' }, { name: 'Cara', role: 'partner' }, { approvalStatus: 'approved' }, { email: 'x@y.co' }]) {
@@ -24,7 +26,7 @@ test('profile: only name and phone can change, the role is immutable', { skip: E
     assert.equal(rejected.status, 400, JSON.stringify(body));
     assert.equal(rejected.json.code, 'PROFILE_FIELD_NOT_EDITABLE');
   }
-  for (const body of [{}, { name: '' }, { name: 'x'.repeat(81) }, { phone: 'call me' }, { name: 5 }]) {
+  for (const body of [{}, { name: '' }, { name: 'x'.repeat(81) }, { phone: 'call me' }, { name: 5 }, { avatarUrl: 'file:///photo.jpg' }]) {
     assert.equal((await call('/account/profile', { method: 'PATCH', token: cara.token, body })).status, 400, JSON.stringify(body));
   }
   const me = (await call('/auth/me', { token: cara.token })).json.user;

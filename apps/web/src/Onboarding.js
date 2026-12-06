@@ -5,7 +5,7 @@ import useRider from '@foodmind/ui/src/components/rider/useRider';
 import { validateRestaurant } from '@foodmind/core';
 import { addPartnerPhotos, removePartnerPhoto, savePartnerDocument, savePartnerProfile } from '@foodmind/core';
 import { riderApplicationProblem, saveRiderDocument, saveRiderProfile } from '@foodmind/core';
-import { savePartnerStoreProfile, submitPartnerApplication, submitRiderApplication } from '@foodmind/core';
+import { savePartnerStoreProfile, submitPartnerApplication, submitRiderApplication, uploadImage } from '@foodmind/core';
 import { Link, useBrowser } from './browser';
 
 function readFile(file) {
@@ -67,7 +67,12 @@ export default function Onboarding({ partnerMode = false }) {
     dispatch(partnerMode ? savePartnerProfile({ ...data, profile }) : saveRiderProfile({ ...data, profile }));
     setBusy(true); setError('');
     try {
-      // Only demo document references are sent; an approved partner just updates the restaurant's details.
+      // The logo is a real image upload for an approved partner; identity and business documents stay demo references.
+      if (partnerMode && approved && account.documents.logo?.uri) {
+        const uploaded = await dispatch(uploadImage('store', account.documents.logo));
+        if (!uploaded.ok) { setError(uploaded.error); return; }
+        profile.logoUrl = uploaded.image.url;
+      }
       const result = await dispatch(approved ? (partnerMode ? savePartnerStoreProfile(profile) : async () => ({ ok: true })) : partnerMode ? submitPartnerApplication() : submitRiderApplication());
       if (!result.ok) { setError(result.error); setNeedsLocation(['LOCATION_REQUIRED', 'GEOCODING_UNAVAILABLE'].includes(result.code)); return; }
     } finally { setBusy(false); }
@@ -88,7 +93,7 @@ export default function Onboarding({ partnerMode = false }) {
         )} />)}
         {partnerMode && <><FileDropzone label="Restaurant & food photos" imageOnly multiple onFiles={photos => dispatch(addPartnerPhotos({ userKey: account.userKey, photos }))} />
           {account.photos.map((photo, index) => <div key={index} className="fw-row fw-record"><img src={photo.uri} width="48" height="48" alt={photo.name} /><span>{photo.name}</span><button type="button" onClick={() => dispatch(removePartnerPhoto({ userKey: account.userKey, uri: photo.uri }))}>Remove</button></div>)}</>}
-        <p>Files stay in this browser. Only demo document references are sent; there is no real identity or document verification.</p>
+        <p>Documents stay in this browser as demo references; only the restaurant logo is uploaded to FoodMind image storage. There is no real identity or document verification.</p>
       </section>
     </div>
     {error && <p role="alert" className="fw-error">{error}</p>}

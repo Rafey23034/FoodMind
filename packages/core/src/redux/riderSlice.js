@@ -66,9 +66,11 @@ const riderSlice = createSlice({
       account.deliveries.unshift({ ...account.activeDelivery, status: 'Delivered', completedAt: at || new Date().toISOString(), rating: null });
       account.activeDelivery = null;
     },
-    saveRiderProof(state, { payload: { userKey, uri } }) {
-      const active = accountFor(state, userKey).activeDelivery;
-      if (active) active.proofUri = uri;
+    saveRiderProof(state, { payload }) {
+      const active = accountFor(state, payload.userKey).activeDelivery;
+      if (!active || (payload.deliveryId != null && active.id !== payload.deliveryId)) return;
+      if ('uri' in payload) active.proofUri = payload.uri || null;
+      if ('url' in payload) active.proofUrl = payload.url || null;
     },
     // 'to-pickup' -> 'to-customer' is confirmed by the server (pickup code); 'to-customer' -> 'arrived' is a screen step only.
     advanceRiderDelivery(state, { payload: { userKey, to } }) {

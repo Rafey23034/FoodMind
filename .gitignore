@@ -13,4 +13,5 @@ apps/mobile/android/build/
 !**/.env.example
 apps/api/.env
 apps/api/uploads/
+/foodmind-admin.json
 apps/mobile/android/.gradle-home/

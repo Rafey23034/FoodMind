@@ -11,7 +11,9 @@ export const foodPhotos = {
   'Loaded_Fries_and_Burger.png': require('../assets/images/Loaded_Fries_and_Burger.png'),
 };
 
+// A photo uploaded by the partner wins over the bundled sample; the API image field is the source of truth.
 export function getFoodPhoto(dish, { featured = false } = {}) {
+  if (dish?.imageUrl) return { uri: dish.imageUrl };
   if (dish?.photoUri) return { uri: dish.photoUri };
   return foodPhotos[featured ? dish?.featuredImage || dish?.image : dish?.image];
 }

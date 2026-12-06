@@ -26,7 +26,7 @@ Next action: install dependencies on the original machine and run the gates in D
 | 05 | Backend previously tested; client repair applied | Latest archive already removed fake-order fallback; checkout race protection strengthened. Full lifecycle unverified. |
 | 06 | Wiring applied, not gate-verified | Shared subscription manager attached; legacy client polling removed from order screens. Runtime gate blocked. |
 | 07 | Map and simulation wiring applied, partial | Real Mapbox and foreground GPS unverified; native GPS dependency/integration not completed. |
-| 08 | Partial | Rewards read route and authenticated AI requests repaired. True vouchers, uploads, support and AI history incomplete. |
+| 08 | Partial | Image uploads integrated and emulator-tested; remaining Phase 08 gates are tracked separately. |
 | 09 | Existing batch A retained; redesign excluded | No visual redesign in repair. |
 | 10 | Deferred | Legacy SQL artifacts/socket server and remaining presentation adapters retained until runtime verification. |
 | 11 | Partial | Local Firebase demo guide added. Complete cross-role browser/native testing pending. |
@@ -182,3 +182,8 @@ Scope: remove the web-to-mobile dependency, persist the cart per customer, fix t
 
 **Not verified**
 - Native app on a device/emulator (only a bundle export). No automated web UI tests. The cart note is still in memory. Dispatch re-offer was tested on the emulator, not live.
+
+### 2026-12-06 - Image upload integration completed
+- Web and mobile use the existing Multer endpoint for menu images, restaurant branding, customer/rider avatars and optional rider proof. Firestore stores references; identity and business documents remain fixtures. See [UPLOADS.md](UPLOADS.md).
+- Private proof stays through realtime updates and is visible to its uploader after delivery. Emulator tests exercise upload, refusal of another rider's proof, completion and history readback.
+- Verification: `npm test` (476 mobile and 49 standalone API tests passed; 20 emulator-only entries skipped there), `npm run test:emulator` (282 passed), source and workspace boundary checks, web export and Android export. No browser/device upload walkthrough or cloud write was performed.

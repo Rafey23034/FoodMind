@@ -16,6 +16,7 @@ test('partner menu CRUD is owner-only, keeps stable ids and shows add-ons to cus
   const menu = (path = '', options = {}) => call(`/partner/menu${path}`, { token: pat.token, ...options });
   const publicMenu = async id => (await call(`/restaurants/${id}/menu`, { token: customer.token })).json.items;
   let pasta;
+  const imageUrl = 'https://fixtures.foodmind.test/uploads/menu/pasta.png';
 
   await t.test('needs a partner token', async () => {
     assert.equal((await call('/partner/menu')).status, 401);
@@ -27,7 +28,7 @@ test('partner menu CRUD is owner-only, keeps stable ids and shows add-ons to cus
     const created = await menu(`?restaurantId=${urban}`, {
       method: 'POST',
       body: {
-        name: 'Creamy Pasta', category: 'Pasta', price: 1050, description: 'White sauce', tags: ['pasta', 'creamy'],
+        name: 'Creamy Pasta', category: 'Pasta', price: 1050, description: 'White sauce', tags: ['pasta', 'creamy'], imageUrl,
         options: [{ id: 'extra-chicken', name: 'Extra Chicken', priceDelta: 200 }, { name: 'Cheese', priceDelta: 100, available: false }],
         ownerId: 'someone-else', status: 'archived', restaurantId: urban,
       },
@@ -45,6 +46,7 @@ test('partner menu CRUD is owner-only, keeps stable ids and shows add-ons to cus
 
     const visible = (await publicMenu(urban)).find(item => item.id === pasta);
     assert.equal(visible.name, 'Creamy Pasta');
+    assert.equal(visible.imageUrl, imageUrl);
     assert.deepEqual(visible.options, [{ id: 'extra-chicken', name: 'Extra Chicken', priceDelta: 200, available: true }]);
   });
 
@@ -74,13 +76,15 @@ test('partner menu CRUD is owner-only, keeps stable ids and shows add-ons to cus
   });
 
   await t.test('update keeps the id and changes only the sent fields', async () => {
-    const updated = await menu(`/${pasta}?restaurantId=${urban}`, { method: 'PATCH', body: { price: 1100, options: [{ id: 'extra-chicken', name: 'Extra Chicken', priceDelta: 250 }] } });
+    const updatedImage = 'https://fixtures.foodmind.test/uploads/menu/new-pasta.png';
+    const updated = await menu(`/${pasta}?restaurantId=${urban}`, { method: 'PATCH', body: { price: 1100, imageUrl: updatedImage, options: [{ id: 'extra-chicken', name: 'Extra Chicken', priceDelta: 250 }] } });
     assert.equal(updated.status, 200);
     assert.equal(updated.json.item.id, pasta);
     assert.equal(updated.json.item.price, 1100);
     assert.equal(updated.json.item.name, 'Creamy Pasta');
     assert.equal(updated.json.item.options[0].priceDelta, 250);
     assert.equal((await publicMenu(urban)).find(item => item.id === pasta).price, 1100);
+    assert.equal((await publicMenu(urban)).find(item => item.id === pasta).imageUrl, updatedImage);
     assert.equal((await menu(`/${pasta}?restaurantId=${urban}`, { method: 'PATCH', body: { price: -1 } })).status, 400);
   });
 
@@ -167,7 +171,7 @@ test('partner store profile: several restaurants per owner, owner-only edits, op
     body: {
       name: `Urban Bites ${p}`, description: 'New description', phone: '+92 300 1111111', address: '1 Mall Road', city: 'Lahore',
       cuisine: 'Burgers • Pizza', deliveryFee: 120, avgPrepMinutes: 25, acceptingOrders: false,
-      location: { lat: 31.55, lng: 74.33 },
+      location: { lat: 31.55, lng: 74.33 }, logoUrl: 'https://fixtures.foodmind.test/logo.png', coverUrl: 'https://fixtures.foodmind.test/cover.png',
       hours: [{ day: 1, open: '11:00', close: '23:00' }, { day: 0, closed: true }],
       ownerId: 'someone-else', status: 'paused', ratingAverage: 5,
     },
@@ -185,6 +189,8 @@ test('partner store profile: several restaurants per owner, owner-only edits, op
   assert.deepEqual(restaurant.hours, [{ day: 0, closed: true }, { day: 1, open: '11:00', close: '23:00', closed: false }]);
 
   const publicView = (await call(`/restaurants/${urban}`, { token: customer.token })).json.restaurant;
+  assert.equal(publicView.logoUrl, 'https://fixtures.foodmind.test/logo.png');
+  assert.equal(publicView.coverUrl, 'https://fixtures.foodmind.test/cover.png');
   assert.equal(publicView.name, `Urban Bites ${p}`);
   assert.equal(publicView.isOpen, false);
   assert.equal((await call(`/restaurants/${spice}`, { token: customer.token })).json.restaurant.isOpen, true, 'the other restaurant is untouched');

@@ -13,7 +13,7 @@ import { Notice } from '@foodmind/ui/src/components/customer/ui';
 import { formatPrice } from '@foodmind/ui/src/data/catalog';
 import { selectAvailableItems, selectCatalogRestaurants } from '@foodmind/ui/src/redux/menuSlice';
 import { selectCartCount, selectBill } from '@foodmind/ui/src/redux/cartSlice';
-import { restaurantPhotos } from '@foodmind/ui/src/data/restaurantPhotos';
+import { getRestaurantPhoto } from '@foodmind/ui/src/data/restaurantPhotos';
 import { routes } from '@foodmind/ui/src/navigation/routes';
 import { plural } from '@foodmind/ui/src/utils/format';
 import { COLORS } from '@foodmind/ui/src/theme/colors';
@@ -36,8 +36,8 @@ export default function RestaurantScreen({ navigation, route }) {
       contentContainerStyle={styles.content}
       ListHeaderComponent={<>
         <View style={styles.cover}>
-          {restaurantPhotos[venue.image]
-            ? <Image source={restaurantPhotos[venue.image]} style={styles.coverPhoto} resizeMode="cover" accessibilityIgnoresInvertColors />
+          {getRestaurantPhoto(venue)
+            ? <Image source={getRestaurantPhoto(venue)} style={styles.coverPhoto} resizeMode="cover" accessibilityIgnoresInvertColors />
             : <AppText style={styles.coverSymbol}>{venue.symbol}</AppText>}
           <View style={styles.topRow}><BackButton onPress={() => navigation.goBack()} /></View>
         </View>

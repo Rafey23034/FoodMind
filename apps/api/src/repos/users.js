@@ -52,10 +52,10 @@ async function createUser({ uid, name, email, phone = null, role, approvalStatus
 
 const PHONE = /^[+0-9 ()-]{7,20}$/;
 
-// Same allow-list as the users update rule: only name and phone. Role, email and approval are never editable here.
+// Same allow-list as the users update rule: name, phone and the uploaded avatar link. Role, email and approval are never editable here.
 async function updateProfile(uid, input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw fail.badRequest('INVALID_PROFILE', 'The profile details are missing.');
-  const forbidden = Object.keys(input).filter(key => !['name', 'phone'].includes(key));
+  const forbidden = Object.keys(input).filter(key => !['name', 'phone', 'avatarUrl'].includes(key));
   if (forbidden.length) throw fail.badRequest('PROFILE_FIELD_NOT_EDITABLE', `${forbidden.join(', ')} cannot be changed here.`);
   const changes = {};
   if (input.name !== undefined) {
@@ -68,7 +68,15 @@ async function updateProfile(uid, input) {
     if (typeof phone !== 'string' || (phone && !PHONE.test(phone))) throw fail.badRequest('INVALID_PHONE', 'Enter a valid phone number.');
     changes.phone = phone || null;
   }
-  if (!Object.keys(changes).length) throw fail.badRequest('NOTHING_TO_UPDATE', 'Provide a name or phone number.');
+  if (input.avatarUrl !== undefined) {
+    if (input.avatarUrl === null || input.avatarUrl === '') changes.avatarUrl = null;
+    else {
+      const avatarUrl = trimmed(input.avatarUrl);
+      if (typeof avatarUrl !== 'string' || avatarUrl.length > 500 || !/^https?:\/\/\S+$/.test(avatarUrl)) throw fail.badRequest('INVALID_AVATAR', 'Use an uploaded image link for the avatar.');
+      changes.avatarUrl = avatarUrl;
+    }
+  }
+  if (!Object.keys(changes).length) throw fail.badRequest('NOTHING_TO_UPDATE', 'Provide a name, phone number or avatar.');
   const ref = adminDb().doc(`users/${uid}`);
   try {
     await ref.update({ ...changes, updatedAt: FieldValue.serverTimestamp() });

@@ -77,7 +77,7 @@ import { CHAT_STARTERS, historyForServer, localChatReply } from '@foodmind/ui/sr
 import { requestAIChat } from '@foodmind/ui/src/services/aiRecommendations';
 import { searchDishes } from '@foodmind/ui/src/data/discovery';
 import { getFoodPhoto } from '@foodmind/ui/src/data/foodPhotos';
-import { restaurantPhotos } from '@foodmind/ui/src/data/restaurantPhotos';
+import { getRestaurantPhoto } from '@foodmind/ui/src/data/restaurantPhotos';
 import { Link, useBrowser } from '../browser';
 import { useFilters } from '../DataTable';
 import { confirmAction } from '../shared-adapters';
@@ -379,7 +379,7 @@ export function CustomerBrowse({ route }) {
                   >
                     <Box sx={{ position: 'relative', width: isSingle ? { xs: '100%', md: 340 } : '100%', flexShrink: 0 }}>
                       <FoodPhotoBox
-                        source={restaurantPhotos[v.image]}
+                        source={getRestaurantPhoto(v)}
                         symbol={v.symbol}
                         alt={v.name}
                         height={isSingle ? 190 : 164}
