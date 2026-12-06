@@ -40,6 +40,8 @@ module.exports = {
   platformFee: number(process.env.PLATFORM_FEE, 50),
   offer: {
     radiusM: number(process.env.OFFER_RADIUS_M, 5000),
+    // A rider whose offer expired (not declined) can be offered the same order again after this many seconds.
+    reofferAfterS: number(process.env.OFFER_REOFFER_AFTER_S, 60),
     timeoutS: number(process.env.OFFER_TIMEOUT_S, 30),
   },
 };

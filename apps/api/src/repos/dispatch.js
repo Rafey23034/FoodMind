@@ -7,7 +7,9 @@ const { fail, plain } = require('./common');
 const orders = require('./orders');
 
 // Offers live in deliveryOffers/{orderId}_{riderId}. One live offer per order at a time: the nearest eligible rider
-// gets it; a decline, expiry or going offline moves on to the next rider. Accepting delegates to
+// gets it; a decline, expiry or going offline moves on to the next rider. A rider who declined is never asked again for
+// that order. One whose offer only ran out of time is asked again after a short cooldown, but only after every rider who has
+// not seen the offer yet, so a missed offer cannot leave the order without any rider. Accepting delegates to
 // orders.acceptDelivery (one transaction, exactly one winner). Expired offers are swept lazily (on every offer read
 // and by sweepExpiredOffers); an optional timer in services/dispatch.js also calls it.
 
@@ -69,7 +71,9 @@ async function createOffer({ orderId, rider }) {
     const profile = profileSnap.data();
     const now = Date.now();
     if (ownSnap.exists && ownSnap.get('token') === token) return summary(ownSnap.data(), ref.id);
-    if (ownSnap.exists || !isWaiting(order) || !profile || profile.isOnline !== true || profile.approved !== true) return null;
+    // The id is orderId_riderId, so a new offer to a rider whose earlier offer expired replaces that expired document.
+    const reoffer = ownSnap.exists && ownSnap.get('status') === 'expired';
+    if ((ownSnap.exists && !reoffer) || !isWaiting(order) || !profile || profile.isOnline !== true || profile.approved !== true) return null;
     if (forOrder.docs.some(doc => isLive(doc.data(), now))) return null;
     if (riderPending.docs.some(doc => isLive(doc.data(), now)) || !busy.empty) return null;
 
@@ -97,7 +101,8 @@ async function createOffer({ orderId, rider }) {
       createdAt: serverNow(),
       updatedAt: serverNow(),
     };
-    tx.create(ref, offer);
+    if (reoffer) tx.set(ref, offer);
+    else tx.create(ref, offer);
     return summary({ ...offer, expiresAt }, ref.id);
   });
 }
@@ -122,8 +127,14 @@ async function offerToRiders(order) {
   const now = Date.now();
   if (prior.docs.some(doc => isLive(doc.data(), now))) return null;
   const tried = new Set(prior.docs.map(doc => doc.get('riderId')));
+  const cooldownMs = config.offer.reofferAfterS * 1000;
+  const blocked = new Set(prior.docs
+    .filter(doc => doc.get('status') !== 'expired' || now - millis(doc.get('expiresAt')) < cooldownMs)
+    .map(doc => doc.get('riderId')));
+  const candidates = await nearbyRiders(origin, blocked);
+  const inOrder = [...candidates.filter(rider => !tried.has(rider.id)), ...candidates.filter(rider => tried.has(rider.id))];
 
-  for (const rider of await nearbyRiders(origin, tried)) {
+  for (const rider of inOrder) {
     const offer = await createOffer({ orderId, rider });
     if (offer) {
       return offer;

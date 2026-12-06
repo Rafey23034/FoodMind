@@ -122,6 +122,52 @@ describe('Firestore dispatch repo (emulator)', { skip: SKIP }, () => {
       assert.equal((await orders.getOrder({ orderId: order.id, actor: { role: 'partner', id: order.partnerId } })).riderId, null);
     });
 
+    it('a missed offer does not strand the order: the same rider is offered it again after the cooldown', async () => {
+      const { spot, order } = await scene();
+      const a = await seedRider(rid('a'), { spot: near(spot, 100) });
+      assert.equal((await dispatch.offerToRiders(order)).riderId, a);
+
+      await expire(order.id, a);
+      await dispatch.sweepExpiredOffers();
+      assert.equal(await statusOf(order.id, a), 'expired');
+      assert.equal(await dispatch.offerToRiders(order), null, 'not again straight away');
+
+      await offerDoc(order.id, a).update({ expiresAt: Timestamp.fromMillis(Date.now() - (config.offer.reofferAfterS + 5) * 1000) });
+      const again = await dispatch.offerToRiders(order);
+      assert.equal(again.riderId, a);
+      assert.equal(await statusOf(order.id, a), 'pending');
+      assert.equal((await offersOf(order.id)).length, 1, 'the expired offer document is replaced, not duplicated');
+      assert.equal((await dispatch.getCurrentOffer(a)).orderId, order.id);
+    });
+
+    it('riders who have not seen the offer come first; a rider whose offer expired is the fallback', async () => {
+      const { spot, order } = await scene();
+      const a = await seedRider(rid('a'), { spot: near(spot, 100) });
+      const b = await seedRider(rid('b'), { spot: near(spot, 1500) });
+      assert.equal((await dispatch.offerToRiders(order)).riderId, a);
+      const longAgo = () => Timestamp.fromMillis(Date.now() - (config.offer.reofferAfterS + 5) * 1000);
+
+      await offerDoc(order.id, a).update({ expiresAt: longAgo() });
+      await dispatch.sweepExpiredOffers();
+      assert.equal(await statusOf(order.id, b), 'pending', 'the rider who has not had the offer yet gets it before a retry');
+      assert.equal(await statusOf(order.id, a), 'expired');
+
+      await offerDoc(order.id, b).update({ expiresAt: longAgo() });
+      await dispatch.sweepExpiredOffers();
+      assert.equal(await statusOf(order.id, a), 'pending', 'with nobody new left, the nearest rider is asked again');
+      assert.equal(await statusOf(order.id, b), 'expired');
+    });
+
+    it('a rider who declined is never asked again, however long ago', async () => {
+      const { spot, order } = await scene();
+      const a = await seedRider(rid('a'), { spot: near(spot, 100) });
+      await dispatch.offerToRiders(order);
+      await dispatch.respondToOffer({ riderId: a, offerId: `${order.id}_${a}`, action: 'decline' });
+      await offerDoc(order.id, a).update({ expiresAt: Timestamp.fromMillis(Date.now() - 24 * 60 * 60 * 1000) });
+      assert.equal(await dispatch.offerToRiders(order), null);
+      assert.equal(await statusOf(order.id, a), 'declined');
+    });
+
     it('accept assigns the order atomically with a pickup secret and closes the offer', async () => {
       const { spot, order, partner } = await scene();
       const a = await seedRider(rid('a'), { spot: near(spot, 100) });
