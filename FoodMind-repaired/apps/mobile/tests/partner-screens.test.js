@@ -23,7 +23,7 @@ jest.mock('../src/services/api', () => {
   class ApiError extends Error { constructor(message, status = 0, details, code) { super(message); this.status = status; this.code = code; } }
   const fns = names => Object.fromEntries(names.map(name => [name, jest.fn()]));
   return { API_ENABLED: true, API_ORIGIN: 'http://localhost:3001', ApiError, hasApiSession: jest.fn(() => true), getCachedIdToken: jest.fn(() => null), setTokenProvider: jest.fn(), orderMapSource: jest.fn(() => null),
-    api: { auth: fns(['me']), applications: fns(['submit', 'me', 'demoApprove']), partner: fns(['restaurant', 'orders', 'menu', 'accept', 'reject', 'ready', 'delay', 'availability', 'createMenuItem', 'updateMenuItem', 'setMenuItemAvailability', 'archiveMenuItem', 'updateRestaurant']) } };
+    api: { auth: fns(['me']), applications: fns(['submit', 'me', 'demoApprove']), partner: fns(['restaurant', 'orders', 'order', 'menu', 'accept', 'reject', 'ready', 'delay', 'availability', 'createMenuItem', 'updateMenuItem', 'setMenuItemAvailability', 'archiveMenuItem', 'updateRestaurant']) } };
 });
 jest.mock('../src/utils/partnerMedia', () => ({ choosePartnerDocument: jest.fn(), choosePartnerPhotos: jest.fn(), fileSize: () => '1 KB' }));
 const userKey = 'partner@food.com';
@@ -40,6 +40,7 @@ function setupStore() {
 const { api } = require('../src/services/api');
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.requireMock('../src/services/api').api.partner.order.mockResolvedValue({ order: null });
   choosePartnerDocument.mockImplementation(async kind => ({ uri: `file://${kind}.${kind === 'logo' ? 'png' : 'pdf'}`, name: kind, size: 1024 }));
   choosePartnerPhotos.mockImplementation(async ({ kind = 'photo' } = {}) => [{ uri: `file://${kind}.jpg`, name: `${kind}.jpg`, size: 1024 }]);
 });

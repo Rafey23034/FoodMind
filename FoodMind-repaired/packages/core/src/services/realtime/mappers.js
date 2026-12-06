@@ -175,7 +175,7 @@ function riderOrder(order, { riderLocation = null } = {}) {
       name: order.rider?.name ?? null,
       phone: order.rider?.phone ?? null,
       vehicle: order.rider?.vehicle ?? null,
-      location: point(riderLocation),
+      location: point(riderLocation) && { ...point(riderLocation), simulated: riderLocation.simulated === true, updatedAt: riderLocation.updatedAt ?? null, accuracyM: riderLocation.accuracyM ?? null },
     } : null,
     items: (order.items || []).map(riderItem),
     address: order.address?.address ?? null,

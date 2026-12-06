@@ -18,20 +18,32 @@ const feature = {
   properties: { full_address: '12 Main Road, Lahore, Pakistan' },
 };
 
-test('forward geocoding uses Mapbox v6 permanent results and returns the existing address shape', async t => {
+test('forward geocoding uses Mapbox v6 temporary results by default and returns the existing address shape', async t => {
   t.mock.method(global, 'fetch', async url => {
     const request = new URL(url);
     assert.equal(request.origin + request.pathname, 'https://api.mapbox.com/search/geocode/v6/forward');
     assert.equal(request.searchParams.get('q'), '12 Main Road, Lahore');
     assert.equal(request.searchParams.get('access_token'), 'test-token');
     assert.equal(request.searchParams.get('country'), 'pk');
-    assert.equal(request.searchParams.get('permanent'), 'true');
+    assert.equal(request.searchParams.get('permanent'), 'false');
     assert.equal(request.searchParams.get('autocomplete'), 'false');
     return { ok: true, json: async () => ({ features: [feature] }) };
   });
   assert.deepEqual(await maps.geocode(' 12 Main Road, Lahore '), {
     lat: 31.475, lng: 74.275, formattedAddress: feature.properties.full_address,
   });
+});
+
+test('permanent geocoding is only requested when the account is entitled (MAPBOX_PERMANENT_GEOCODING=1)', async t => {
+  config.mapbox.permanentGeocoding = true;
+  const seen = [];
+  t.mock.method(global, 'fetch', async url => {
+    seen.push(new URL(url).searchParams.get('permanent'));
+    return { ok: true, json: async () => ({ features: [feature] }) };
+  });
+  await maps.geocode('12 Main Road, Lahore');
+  await maps.reverseGeocode(31.47, 74.27);
+  assert.deepEqual(seen, ['true', 'true']);
 });
 
 test('reverse geocoding preserves the requested point and formats Mapbox address components', async t => {

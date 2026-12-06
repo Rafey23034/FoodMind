@@ -41,8 +41,8 @@ async function geocode(address) {
     country: config.mapbox.country,
     limit: 1,
     autocomplete: false,
-    // Address coordinates are stored, so request permanent results.
-    permanent: true,
+    // Stored coordinates need permanent results, which only entitled accounts may request (MAPBOX_PERMANENT_GEOCODING=1).
+    permanent: config.mapbox.permanentGeocoding,
   });
   return featureLocation(body.features?.[0]);
 }
@@ -54,7 +54,7 @@ async function reverseGeocode(lat, lng) {
       latitude: lat,
       longitude: lng,
       language: config.mapbox.language,
-      permanent: true,
+      permanent: config.mapbox.permanentGeocoding,
     });
     formattedAddress = featureLocation(body.features?.[0])?.formattedAddress || null;
   }

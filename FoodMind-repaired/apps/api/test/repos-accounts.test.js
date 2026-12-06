@@ -119,8 +119,9 @@ describe('Firestore users, addresses and riders repos (emulator)', { skip: EMULA
       const w = await seedWorld();
       const idle = await riders.recordLocation({ riderId: w.riderId, lat: 31.5, lng: 74.3 });
       assert.equal(idle.orderId, null);
-      assert.equal(idle.profile.isOnline, true);
+      assert.equal(idle.profile.isOnline, false, 'a location ping never turns an offline rider online');
       assert.equal(idle.profile.location.lat, 31.5);
+      await riders.setOnline({ riderId: w.riderId, isOnline: true });
 
       const placed = await orders.createOrder({ customerId: w.customerId, checkoutAttemptId: attemptId(), request: checkoutRequest(w) });
       await orders.transitionOrder({ orderId: placed.id, actor: { role: 'partner', id: w.partnerId }, to: 'preparing' });

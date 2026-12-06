@@ -25,6 +25,8 @@ module.exports = {
   mapbox: {
     accessToken: process.env.MAPBOX_ACCESS_TOKEN || '',
     language: process.env.MAPBOX_LANGUAGE || 'en',
+    // Permanent geocoding (results may be stored) is a separately entitled Mapbox product; a standard token gets 429.
+    permanentGeocoding: process.env.MAPBOX_PERMANENT_GEOCODING === '1',
     country: process.env.MAPBOX_COUNTRY || 'pk',
     defaultLat: number(process.env.DEFAULT_GEO_LAT, 31.5204),
     defaultLng: number(process.env.DEFAULT_GEO_LNG, 74.3587),

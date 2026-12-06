@@ -14,9 +14,9 @@
       {
         "id": "demo-home",
         "label": "Home (demo)",
-        "address": "House 0, Fictional Street, Johar Town, Lahore",
-        "lat": 31.4697,
-        "lng": 74.2728,
+        "address": "House 0, Fictional Street, Gulberg III, Lahore",
+        "lat": 31.5062,
+        "lng": 74.3441,
         "isDefault": true,
         "instructions": "Demo address - not a real location."
       }

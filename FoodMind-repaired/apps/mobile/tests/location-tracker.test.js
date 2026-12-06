@@ -207,6 +207,28 @@ describe('gps source and providers', () => {
     expect(remove).toHaveBeenCalledTimes(1);
   });
 
+  test('re-sends the last fix every keep-alive period until stopped, so a still rider stays fresh', async () => {
+    jest.useFakeTimers();
+    try {
+      let emit;
+      const p = provider({ watch: jest.fn(async onPosition => { emit = onPosition; return jest.fn(); }) });
+      const onPosition = jest.fn();
+      const source = createGpsSource({ provider: p, keepAliveMs: 30000 });
+      await source.start({ onPosition, onError: jest.fn() });
+      jest.advanceTimersByTime(30000);
+      expect(onPosition).not.toHaveBeenCalled(); // nothing to repeat before the first fix
+      emit({ lat: 31.5, lng: 74.3, accuracyM: 12, at: 1 });
+      jest.advanceTimersByTime(60000);
+      expect(onPosition).toHaveBeenCalledTimes(3); // the fix itself and two repeats
+      expect(onPosition.mock.calls[2][0]).toMatchObject({ lat: 31.5, lng: 74.3, accuracyM: 12 });
+      source.stop();
+      jest.advanceTimersByTime(90000);
+      expect(onPosition).toHaveBeenCalledTimes(3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('stop() while permission is pending removes any watcher that starts afterwards', async () => {
     const remove = jest.fn();
     let grant;
