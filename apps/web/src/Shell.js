@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Icon } from '@foodmind/ui';
 import { signOut } from '@foodmind/mobile/src/redux/session';
-import { selectCartCount } from '@foodmind/mobile/src/redux/cartSlice';
-import { selectMyOrders } from '@foodmind/mobile/src/redux/ordersSlice';
-import { selectRiderAccount } from '@foodmind/mobile/src/redux/riderSlice';
-import { selectPartnerAccount } from '@foodmind/mobile/src/redux/partnerSlice';
-import { selectDeliveryAddress } from '@foodmind/mobile/src/redux/addressesSlice';
+import { selectCartCount } from '@foodmind/core';
+import { selectMyOrders } from '@foodmind/core';
+import { selectRiderAccount } from '@foodmind/core';
+import { selectPartnerAccount } from '@foodmind/core';
+import { selectDeliveryAddress } from '@foodmind/core';
 import { Link, Modal, useBrowser } from './browser';
 
 export const destinations = {

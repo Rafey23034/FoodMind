@@ -7,7 +7,7 @@ import Header from '../../components/Header';
 import Icon from '../../components/Icon';
 import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
 import { faLocationDot, faStar, faGear, faRightFromBracket, faPen, faChevronRight, faBagShopping, faGift, faHeadset } from '@fortawesome/free-solid-svg-icons';
-import { selectCustomer, selectPoints } from '../../redux/customerSlice';
+import { selectCustomer, selectMyReviews, selectPoints } from '../../redux/customerSlice';
 import { selectMyOrders } from '../../redux/ordersSlice';
 import { useCustomerPreview } from '../../navigation/PreviewContext';
 import { initials } from '../../utils/format';
@@ -44,7 +44,8 @@ function ProfileHeader({ onEdit }) {
   const user = useSelector(state => state.auth.user);
   const orderCount = useSelector(state => selectMyOrders(state).length);
   const points = useSelector(selectPoints);
-  const { reviews, profile } = useSelector(selectCustomer);
+  const { profile } = useSelector(selectCustomer);
+  const reviews = useSelector(selectMyReviews);
   return <View>
     <View style={styles.identity}>
       <Pressable style={styles.avatar} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit profile">

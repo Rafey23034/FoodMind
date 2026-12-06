@@ -27,9 +27,12 @@ export default function AddressBookScreen({ navigation }) {
   const [label, setLabel] = useState('Home');
   const [street, setStreet] = useState('');
   const [city, setCity] = useState('');
+  // Addresses need coordinates. With no Mapbox token on the server, the API answers LOCATION_REQUIRED and the form offers a labelled fictional point.
+  const [location, setLocation] = useState(null);
+  const [needsLocation, setNeedsLocation] = useState(false);
 
-  function startNew() { setId(null); setLabel('Home'); setStreet(''); setCity(''); setError(''); setEditing(true); }
-  function startEdit(address) { setId(address.id); setLabel(address.label); setStreet(address.street); setCity(address.city); setError(''); setEditing(true); }
+  function startNew() { setId(null); setLabel('Home'); setStreet(''); setCity(''); setLocation(null); setNeedsLocation(false); setError(''); setEditing(true); }
+  function startEdit(address) { setId(address.id); setLabel(address.label); setStreet(address.street); setCity(address.city); setLocation(null); setNeedsLocation(false); setError(''); setEditing(true); }
   async function save() {
     if (saving) return;
     if (!label.trim() || !street.trim() || !city.trim()) { setError('Enter a label, street address, and city.'); return; }
@@ -41,9 +44,10 @@ export default function AddressBookScreen({ navigation }) {
         id: id || String(Date.now()),
         label: label.trim(), street: street.trim(), city: city.trim(),
         isDefault: existing?.isDefault || list.length === 0,
+        ...(location ? { location } : {}),
       };
       const result = await dispatch(saveCustomerAddress({ userKey, address }));
-      if (!result.ok) { setError(result.error); return; }
+      if (!result.ok) { setError(result.error); setNeedsLocation(['LOCATION_REQUIRED', 'GEOCODING_UNAVAILABLE'].includes(result.code)); return; }
       setEditing(false); setError('');
       setMessage('Address saved and selected for delivery.');
     } finally {
@@ -67,6 +71,7 @@ export default function AddressBookScreen({ navigation }) {
           <AppInput label="Label" value={label} onValueChange={setLabel} placeholder="Home or University" />
           <AppInput label="Street / House / Block" value={street} onValueChange={setStreet} placeholder="Enter street address" />
           <AppInput label="City" value={city} onValueChange={setCity} placeholder="Enter city" />
+          {needsLocation || location ? <AppButton variant="outline" title={location ? 'Sample location selected (fictional point in Lahore)' : 'Use a sample location (fictional point in Lahore)'} onPress={() => { setLocation({ lat: 31.4697, lng: 74.2728 }); setError(''); }} /> : null}
         </View> : null}
         {list.length === 0 && !editing ? <EmptyState icon="location" title="No saved addresses yet">Add one to check out. Addresses are saved for this account only.</EmptyState> : null}
         {list.map(address => {

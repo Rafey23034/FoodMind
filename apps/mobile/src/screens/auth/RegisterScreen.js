@@ -31,6 +31,7 @@ export default function RegisterScreen({ navigation, route, onRegister }) {
     if (form.confirmPassword !== form.password) nextErrors.confirmPassword = 'Passwords do not match.';
 
     setErrors(nextErrors);
+    setMessage('');
     if (Object.keys(nextErrors).length > 0) return;
 
     setBusy(true);
@@ -41,11 +42,15 @@ export default function RegisterScreen({ navigation, route, onRegister }) {
         password: form.password,
       }, role);
       if (!result.success) {
-        setMessage(result.message);
+        if (result.kind === 'cancelled') return;
+        // An existing email and a weak password belong to their fields; network and service problems get a general message.
+        if (result.kind === 'email-in-use') setErrors({ email: result.message });
+        else if (result.kind === 'weak-password') setErrors({ password: result.message });
+        else setMessage(result.message || 'Something went wrong. Please try again.');
         return;
       }
-      // Both kinds of accounts sign in through the same Login screen.
-      navigation.replace(routes.LOGIN, { registered: true, email: result.email || form.email.trim().toLowerCase() });
+      // A new account is already signed in, so the navigator opens the role's stack on its own.
+      if (!result.signedIn) navigation.replace(routes.LOGIN, { registered: true, email: result.email || form.email.trim().toLowerCase() });
     } finally {
       setBusy(false);
     }
@@ -127,7 +132,7 @@ export default function RegisterScreen({ navigation, route, onRegister }) {
             Use at least 6 characters for your password.
           </AppText>
 
-          {message ? <AppText color={COLORS.danger} style={styles.passwordHint}>{message}</AppText> : null}
+          {message ? <AppText color={COLORS.danger} style={styles.passwordHint} accessibilityRole="alert" testID="register-error">{message}</AppText> : null}
 
           <AppButton
             title={busy ? 'Creating account…' : isPartner ? 'Create Partner Account  →' : isRider ? 'Create Rider Account  →' : 'Create Account  →'}

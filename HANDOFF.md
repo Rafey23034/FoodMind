@@ -1,5 +1,7 @@
 # FoodMind implementation handoff
 
+> **Status note (2026-12-06):** this handoff describes the original MySQL/WebSocket baseline. MySQL, JWT auth and the WebSocket stack have since been removed; see `docs/implementation/PROGRESS.md` for the current Firebase architecture and verified behavior.
+
 **Snapshot:** 15 November 2026, commit `e818303` (`Merged`). The working tree was clean when this handoff was started.
 
 ## 1. Current state and scope

@@ -8,10 +8,10 @@ import AppText from '../../components/AppText';
 import Icon from '../../components/Icon';
 import StarIcon from '../../components/icons/StarIcon';
 import { ui } from '../../components/customer/ui';
-import { formatPrice, ratingLabel, restaurant } from '../../data/catalog';
+import { formatPrice, ratingLabel } from '../../data/catalog';
 import { CHAT_STARTERS, historyForServer, localChatReply } from '../../data/aiChat';
 import { getFoodPhoto } from '../../data/foodPhotos';
-import { selectAvailableItems } from '../../redux/menuSlice';
+import { selectAvailableItems, selectRestaurantById } from '../../redux/menuSlice';
 import { requestAIChat } from '../../services/aiRecommendations';
 import { routes } from '../../navigation/routes';
 import { COLORS } from '../../theme/colors';
@@ -219,18 +219,19 @@ function AssistantMessage({ message, menuItems, onOpen, onCompare, onUpdate }) {
 }
 
 function ResultCard({ dish, top, onPress }) {
+  const venue = useSelector(state => selectRestaurantById(state, dish.restaurantId));
   const photo = getFoodPhoto(dish);
   return <Pressable accessibilityRole="button" accessibilityLabel={`${dish.name}, ${formatPrice(dish.price)}`} onPress={onPress} style={styles.card}>
     <View>
       {photo ? <Image source={photo} style={styles.photo} accessibilityIgnoresInvertColors />
         : <View style={[styles.photo, styles.photoEmpty]}><AppText style={styles.emoji}>{dish.symbol || '🍽️'}</AppText></View>}
       {top ? <View style={styles.pick}><AppText variant="caption" color={COLORS.white} style={ui.bold}>Top pick</AppText></View> : null}
-      <View style={styles.time}><AppText variant="caption" style={ui.bold}>{restaurant.time}</AppText></View>
+      <View style={styles.time}><AppText variant="caption" style={ui.bold}>{venue?.time}</AppText></View>
     </View>
     <View style={styles.cardBody}>
       <View style={styles.meta}>
         <Icon name="store" size={10} color={COLORS.textSecondary} />
-        <AppText variant="caption" color={COLORS.textSecondary} numberOfLines={1} style={styles.shrink}>{restaurant.name}</AppText>
+        <AppText variant="caption" color={COLORS.textSecondary} numberOfLines={1} style={styles.shrink}>{dish.restaurant}</AppText>
         <StarIcon />
         <AppText variant="caption" color={COLORS.warning} style={ui.bold}>{ratingLabel(dish)}</AppText>
       </View>

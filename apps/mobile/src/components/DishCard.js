@@ -15,7 +15,7 @@ export default function DishCard({ dish, restaurant, onPress, showRestaurant = t
       <FoodThumbnail symbol={dish.symbol} dishId={dish.id} size={82} />
       <View style={styles.details}>
         <AppText style={styles.name} numberOfLines={2}>{dish.name}</AppText>
-        {showRestaurant ? <AppText variant="caption" color={COLORS.textSecondary}>{restaurant.name}</AppText> : null}
+        {showRestaurant ? <AppText variant="caption" color={COLORS.textSecondary}>{dish.restaurant || restaurant?.name}</AppText> : null}
         {dish.bestseller ? <AppText variant="caption" color={COLORS.primary} style={styles.bold}>Bestseller</AppText> : null}
         <View style={styles.ratingRow}><StarIcon /><AppText variant="caption" color={COLORS.warning} style={styles.bold}>{ratingLabel(dish)}</AppText></View>
         <AppText variant="small" color={COLORS.primary} style={styles.bold}>{formatPrice(dish.price)}</AppText>

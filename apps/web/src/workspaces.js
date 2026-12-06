@@ -1,24 +1,28 @@
+import { useOrders } from '@foodmind/mobile/src/hooks/useRealtimeOrders';
 import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import FoodThumbnail from '@foodmind/mobile/src/components/FoodThumbnail';
-import { restaurant, formatPrice, makeCartItem } from '@foodmind/mobile/src/data/catalog';
+import { restaurant, formatPrice, makeCartItem } from '@foodmind/core';
 import { searchDishes } from '@foodmind/mobile/src/data/discovery';
-import { isClosedOrder, orderStatusLabel, orderEtaText } from '@foodmind/mobile/src/data/orderHelpers';
-import { orderDestination, partnerStage, PARTNER_STAGE_LABELS } from '@foodmind/mobile/src/data/partnerOrders';
-import { changeQuantity, clearCart, removeItem, selectBill, selectCartLines, addItem } from '@foodmind/mobile/src/redux/cartSlice';
+import { isClosedOrder, orderStatusLabel, orderEtaText } from '@foodmind/core';
+import { orderDestination, partnerStage, PARTNER_STAGE_LABELS } from '@foodmind/core';
+import { changeQuantity, clearCart, removeItem, selectBill, selectCartKey, selectCartNote, setCartNote, selectCartLines, selectCheckoutTotals, selectQuote, addItem, setVoucher, selectVoucherId } from '@foodmind/core';
 import { cancelMyOrder, checkout } from '@foodmind/mobile/src/redux/orderThunks';
-import { selectDeliveryAddress, selectUserAddresses, selectAddress } from '@foodmind/mobile/src/redux/addressesSlice';
-import { completeApiOrder, deleteCustomerAddress, saveCustomerAddress, setPartnerAvailability } from '@foodmind/mobile/src/redux/apiThunks';
-import { mergeOrders, selectMyOrders } from '@foodmind/mobile/src/redux/ordersSlice';
-import { apiOrderToLocal } from '@foodmind/mobile/src/redux/apiOrderMap';
-import { selectPartnerOrders, selectRestaurantOnline, loadPartnerExamples, selectPartnerAccount, transitionPartnerOrder } from '@foodmind/mobile/src/redux/partnerSlice';
-import { selectAvailableItems, selectMenuItems, selectMenuCategories, loadMenu, saveMenuItem, toggleMenuItem, deleteMenuItem } from '@foodmind/mobile/src/redux/menuSlice';
-import { userKey } from '@foodmind/mobile/src/redux/userKey';
+import { selectDeliveryAddress, selectUserAddresses, selectAddress } from '@foodmind/core';
+import { completeApiOrder, deleteCustomerAddress, refreshQuote, saveCustomerAddress, setPartnerAvailability, syncVouchers } from '@foodmind/mobile/src/redux/apiThunks';
+import { mergeOrders, selectMyOrders } from '@foodmind/core';
+import { apiOrderToLocal } from '@foodmind/core';
+import { selectPartnerOrders, selectRestaurantOnline, loadPartnerExamples, selectPartnerAccount, transitionPartnerOrder } from '@foodmind/core';
+import { selectAvailableItems, selectMenuItems, selectMenuCategories, selectCatalogRestaurants, selectCatalogRestaurant } from '@foodmind/core';
+import { selectVouchers } from '@foodmind/core';
+import { archivePartnerMenuItem, reorderPartnerMenu, savePartnerMenuItem, setPartnerMenuItemAvailability } from '@foodmind/core';
+import { userKey, selectHasApiSession } from '@foodmind/core';
 import useRider from '@foodmind/mobile/src/components/rider/useRider';
 import usePartnerReviews from '@foodmind/mobile/src/components/partner/usePartnerReviews';
+import usePartner from '@foodmind/mobile/src/components/partner/usePartner';
 import { ratingSummary, samplePartnerReviews } from '@foodmind/mobile/src/data/partnerReviews';
-import { selectCustomer, selectPoints } from '@foodmind/mobile/src/redux/customerSlice';
-import { advanceRiderDelivery, saveRiderProof } from '@foodmind/mobile/src/redux/riderSlice';
+import { selectCustomer, selectMyReviews, selectPoints } from '@foodmind/core';
+import { advanceRiderDelivery, saveRiderProof } from '@foodmind/core';
 import { api } from '@foodmind/mobile/src/services/api';
 import { signOut } from '@foodmind/mobile/src/redux/session';
 import { Link, Modal, useBrowser, useSaved } from './browser';
@@ -53,33 +57,36 @@ function Browse({ route }) {
   const { params, change, go } = useFilters();
   const preview = path.startsWith('/partner/preview');
   const base = preview ? '/partner/preview' : '';
-  const items = useSelector(selectAvailableItems);
+  const allItems = useSelector(selectAvailableItems);
+  const venues = useSelector(selectCatalogRestaurants);
   const categories = useSelector(selectMenuCategories);
   const address = useSelector(selectDeliveryAddress);
-  const online = useSelector(selectRestaurantOnline);
   const dispatch = useDispatch();
   const [message, announce] = useState('');
   const [craving, setCraving] = useState('');
   const home = route.name === 'HomeFeed';
   const venue = route.name === 'RestaurantDetail';
+  const venueDoc = venue ? venues.find(value => value.id === String(route.params?.restaurantId)) || venues[0] : null;
+  const items = venue ? allItems.filter(dish => String(dish.restaurantId) === venueDoc.id) : allItems;
+  const open = venue ? venueDoc.isOpen : venues.some(value => value.isOpen);
   const q = params.get('q') || '';
   const kind = params.get('kind');
   const selected = params.get('category');
-  const showVenue = route.name !== 'RestaurantDetail' && kind !== 'Dishes' && contains(q, restaurant.name, restaurant.cuisine);
+  const venueList = !venue && kind !== 'Dishes' ? venues.filter(value => contains(q, value.name, value.cuisine)) : [];
   const matches = (kind === 'Restaurants' ? [] : searchDishes(items, q)).filter(dish => (!selected || dish.category === selected) && (kind !== '4.5+' || dish.rating >= 4.5));
   const recommended = matches.filter(dish => dish.recommended);
   const dishes = home && !selected && !q ? (recommended.length ? recommended : matches).slice(0, 4) : matches;
   const dishLink = dish => `${base}/dishes/${safeId(dish.id)}`;
   const selectedDish = dishes.find(dish => dish.id === params.get('dish')) || dishes[0];
   return <>
-    {!home && <header className="fw-page-head"><div><span className="fw-kicker">{venue ? 'RESTAURANT' : 'DISCOVER'}</span><h1 className="fw-page-title">{venue ? restaurant.name : 'Search Dishes'}</h1><p className="fw-muted">{venue ? `${restaurant.cuisine} · ${restaurant.time} · ★ ${restaurant.rating}` : 'Find dishes by name, category, or craving.'}</p></div></header>}
+    {!home && <header className="fw-page-head"><div><span className="fw-kicker">{venue ? 'RESTAURANT' : 'DISCOVER'}</span><h1 className="fw-page-title">{venue ? venueDoc.name : 'Search Dishes'}</h1><p className="fw-muted">{venue ? `${venueDoc.cuisine} · ${venueDoc.time} · ★ ${venueDoc.rating}` : 'Find dishes by name, category, or craving.'}</p></div></header>}
     <div className={home ? 'fw-home-location fw-row fw-between' : 'fw-panel fw-row fw-between'}>
       <span>Deliver to <strong>{address ? `${address.label} · ${address.city}` : 'Choose an address'}</strong></span>
       <div className="fw-row"><Link to={`${base}/account/addresses`}>Change delivery address</Link>{!home && <Link to={`${base}/ai${q ? `?prompt=${safeId(q)}` : ''}`}>Ask FoodMind AI</Link>}</div>
     </div>
-    {!online && <p className="fw-notice">{restaurant.name} is closed right now. You can browse the menu; ordering opens when the restaurant is back online.</p>}
+    {!open && <p className="fw-notice">{venue ? `${venueDoc.name} is` : 'All restaurants are'} closed right now. You can browse the menu; ordering opens when a restaurant is back online.</p>}
     {home && <section className="fw-panel fw-split fw-seven-five fw-hero fw-home-hero"><div><span className="fw-kicker">FOODMIND AI · INSTANT PAIRING</span><h2>Craving something specific?</h2><p>Describe your mood, budget, or dietary goals and let FoodMind curate your ideal meal.</p><form className="fw-chat-compose" onSubmit={event => { event.preventDefault(); go(`${base}/ai${craving.trim() ? `?prompt=${safeId(craving.trim())}` : ''}`); }}><input aria-label="Describe your craving" value={craving} onChange={event => setCraving(event.target.value)} placeholder="Creamy chicken pasta under Rs. 1,200"/><button className="fw-primary">Ask AI</button></form></div><div className="fw-home-hero-image"><Image source={restaurantPhotos[restaurant.image]} resizeMode="cover" style={{ width: '100%', height: 223 }} accessibilityLabel={restaurant.name}/></div></section>}
-    {route.name === 'RestaurantDetail' && <section className="fw-panel"><p>{restaurant.description}</p></section>}
+    {route.name === 'RestaurantDetail' && <section className="fw-panel"><p>{venueDoc.description}</p></section>}
     {home && <div className="fw-row fw-toolbar">{['All',...categories].map(category => <button key={category} aria-pressed={(selected || 'All') === category} onClick={() => change({category: category === 'All' ? '' : category})}>{category}</button>)}</div>}
     <div className={home ? '' : venue ? 'fw-split fw-seven-five' : 'fw-filter-layout'}>
       {!home && !venue && <FilterPanel fields={[searchField, { key: 'category', label: 'Category', options: categories }, { key: 'kind', label: 'Show', options: ['Dishes', 'Restaurants', '4.5+'] }]} />}
@@ -90,7 +97,7 @@ function Browse({ route }) {
             <Link className="fw-home-card-image" aria-label={`Open ${dish.name}`} to={dishLink(dish)}>{getFoodPhoto(dish) ? <Image source={getFoodPhoto(dish)} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} /> : <FoodThumbnail dishId={dish.id} symbol={dish.symbol} size={112} />}</Link>
             <div className="fw-home-card-body">
               <Link className="fw-home-card-name" to={dishLink(dish)}>{dish.name}</Link>
-              <div className="fw-home-card-meta">{restaurant.name} · {dish.rating ? `★ ${dish.rating}` : 'New'}</div>
+              <div className="fw-home-card-meta">{dish.restaurant} · {dish.rating ? `★ ${dish.rating}` : 'New'}</div>
               <div className="fw-row fw-between fw-home-card-foot"><strong>{money(dish.price)}</strong>{!preview && <button className="fw-primary fw-dish-add" onClick={() => { dispatch(addItem(makeCartItem(dish))); announce(`${dish.name} added to cart`); }}>Add</button>}</div>
             </div>
           </article>
@@ -99,33 +106,37 @@ function Browse({ route }) {
           <div>{venue ? <button type="button" aria-pressed={selectedDish?.id === dish.id} onClick={() => change({dish:dish.id})}>{dish.name}</button> : <Link to={dishLink(dish)}>{dish.name}</Link>}{venue && <p>{dish.description}</p>}<div className="fw-row fw-between"><strong>{money(dish.price)}</strong><span>{dish.rating ? `★ ${dish.rating}` : 'New'}</span></div></div>
           {!preview && <button className="fw-secondary-action" onClick={() => { dispatch(addItem(makeCartItem(dish))); announce(`${dish.name} added to cart`); }}>Add to cart</button>}
         </article>)}</div>
-        {!showVenue && !dishes.length && <div className="fw-panel"><h3>No matching dishes</h3><p>Try another search or category.</p><Link to={`${base}/ai?prompt=${safeId(q)}`}>Ask FoodMind AI</Link></div>}
+        {!venueList.length && !dishes.length && <div className="fw-panel"><h3>No matching dishes</h3><p>Try another search or category.</p><Link to={`${base}/ai?prompt=${safeId(q)}`}>Ask FoodMind AI</Link></div>}
         <p role="status">{message && <>{message} · <Link to={`${base}/cart`}>View cart</Link></>}</p>
-        {showVenue && <div className="fw-panel fw-row fw-between"><div><strong>{restaurant.name}</strong><br />{restaurant.cuisine} · ★ {restaurant.rating} · {restaurant.time}</div><Link to={`${base}/restaurants/${safeId(restaurant.id)}`}>Open restaurant</Link></div>}
+        {venueList.map(value => <div key={value.id} className="fw-panel fw-row fw-between"><div><strong>{value.name}</strong><br />{value.cuisine} · ★ {value.rating ?? 'New'} · {value.time}</div><Link to={`${base}/restaurants/${safeId(value.id)}`}>Open restaurant</Link></div>)}
       </div>
       {venue && selectedDish && <aside className="fw-panel fw-sticky"><FoodThumbnail dishId={selectedDish.id} symbol={selectedDish.symbol} size={160}/><h2>{selectedDish.name}</h2><p>{selectedDish.description}</p><p>{money(selectedDish.price)}</p><Link className="fw-button fw-primary" to={dishLink(selectedDish)}>Customize and add to cart</Link></aside>}
     </div>
   </>;
 }
 
-function Bill({ bill }) {
-  return <dl className="fw-bill">{[['Subtotal', bill.subtotal], ['Delivery fee', bill.deliveryFee], ['Platform fee', bill.platformFee], ['Total', bill.cartTotal]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{money(value)}</dd></div>)}</dl>;
+// estimated bills are computed on this device; the server's quote (or the placed order) is the amount that counts.
+function Bill({ bill, estimated = false }) {
+  const rows = [['Subtotal', money(bill.subtotal)], ['Delivery fee', money(bill.deliveryFee)], ['Platform fee', money(bill.platformFee)], ...(bill.discount > 0 ? [['Voucher', `- ${money(bill.discount)}`]] : []), [estimated ? 'Estimated total' : 'Total', money(bill.cartTotal)]];
+  return <dl className="fw-bill">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
 function CartPage() {
   const lines = useSelector(selectCartLines);
   const online = useSelector(selectRestaurantOnline);
+  const venue = useSelector(selectCatalogRestaurant);
   const bill = useSelector(selectBill);
   const address = useSelector(selectDeliveryAddress);
   const dispatch = useDispatch();
   const { go, path } = useBrowser();
   const base = path.startsWith('/partner/preview') ? '/partner/preview' : '';
-  const [instruction, setInstruction] = useState('');
+  const instruction = useSelector(selectCartNote);
+  const setInstruction = value => dispatch(setCartNote(value));
   const remove = line => confirmAction({ title: `Remove ${line.name}?`, confirmLabel: 'Remove', onConfirm: () => dispatch(removeItem(line.id)) });
   const instructions = ['Leave at doorstep', 'Call on arrival', 'Do not ring bell'];
   return !lines.length ? <section className="fw-panel"><h2>Your cart is empty</h2><Link to={`${base}/home`}>Browse menu</Link></section> : <div className="fw-checkout-grid">
     <section className="fw-panel fw-cart-main">
-      <div className="fw-row fw-between fw-cart-head"><div><h2>Your Cart · {restaurant.name}</h2><p className="fw-muted">{address ? `${address.city} • ${restaurant.time} • ${lines.length} item${lines.length === 1 ? '' : 's'} added` : 'Choose a delivery address'}</p></div>
+      <div className="fw-row fw-between fw-cart-head"><div><h2>Your Cart · {venue?.name}</h2><p className="fw-muted">{address ? `${address.city} • ${venue?.time} • ${lines.length} item${lines.length === 1 ? '' : 's'} added` : 'Choose a delivery address'}</p></div>
         <div className="fw-row"><Link to={`${base}/home`}>Add more items</Link><button onClick={() => confirmAction({ title: 'Clear your cart?', confirmLabel: 'Clear cart', onConfirm: () => dispatch(clearCart()) })}>Clear cart</button></div></div>
       <div className="fw-cart-lines">{lines.map(line => <div className="fw-cart-line" key={line.id}>
         <FoodThumbnail dishId={line.dishId || line.id} symbol={line.symbol} size={56}/>
@@ -138,9 +149,9 @@ function CartPage() {
     </section>
     <aside className="fw-panel fw-sticky fw-bill-rail">
       <h2>Bill Summary</h2>
-      <Bill bill={bill} />
+      <Bill bill={bill} estimated />
       {!online && <p>Your cart is saved. You can check out when the restaurant is back online.</p>}
-      <button className="fw-primary fw-block" disabled={!online || lines.some(line => !line.available) || !bill.subtotal} onClick={() => go(`${base}/checkout`)}>Proceed to Checkout • {money(bill.cartTotal)}</button>
+      <button className="fw-primary fw-block" disabled={!online || lines.some(line => !line.available) || !bill.subtotal} onClick={() => go(`${base}/checkout`)}>Proceed to Checkout · ~{money(bill.cartTotal)}</button>
     </aside>
   </div>;
 }
@@ -148,13 +159,21 @@ function CartPage() {
 function CheckoutPage() {
   const lines = useSelector(selectCartLines);
   const online = useSelector(selectRestaurantOnline);
-  const bill = useSelector(selectBill);
+  // The server prices the order: until its quote arrives the totals are an estimate from the menu on this device.
+  const bill = useSelector(selectCheckoutTotals);
+  const quote = useSelector(selectQuote);
+  const cartKey = useSelector(selectCartKey);
   const address = useSelector(selectDeliveryAddress);
   const dispatch = useDispatch();
+  const venue = useSelector(selectCatalogRestaurant);
+  const vouchers = useSelector(selectVouchers);
+  const voucherId = useSelector(selectVoucherId);
   const { go, path } = useBrowser();
   const base = path.startsWith('/partner/preview') ? '/partner/preview' : '';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => { dispatch(refreshQuote()); }, [dispatch, cartKey]);
+  useEffect(() => { dispatch(syncVouchers()); }, [dispatch]);
   async function place(event) {
     event.preventDefault(); if (busy) return;
     setBusy(true); setError('');
@@ -168,18 +187,19 @@ function CheckoutPage() {
   return <form onSubmit={place} className="fw-checkout-grid">
     <div className="fw-checkout-main">
       <section className="fw-panel"><div className="fw-deliver-card"><div><span className="fw-kicker">DELIVERING TO</span><h2>{address ? `${address.label} • ${address.city}` : 'No address selected'}</h2><p className="fw-muted">{address?.street || 'Add a delivery address to continue'}</p><Link to={`${base}/account/addresses${address ? '' : '/new'}?from=checkout`}>{address ? 'Change address' : 'Add address'}</Link></div>
-        <div className="fw-schedule"><button type="button" className="fw-select-card is-selected"><strong>ASAP</strong><span>{restaurant.time}</span></button><button type="button" className="fw-select-card is-disabled"><strong>Schedule</strong><span>Custom slot</span></button></div></div>
+        <div className="fw-schedule"><button type="button" className="fw-select-card is-selected"><strong>ASAP</strong><span>{venue?.time}</span></button><button type="button" className="fw-select-card is-disabled"><strong>Schedule</strong><span>Custom slot</span></button></div></div>
       </section>
       <section className="fw-panel"><h2>Payment Method</h2>
         <div className="fw-payment-grid"><div className="fw-select-card is-selected"><span>Cash on Delivery</span><span className="fw-radio-dot" aria-hidden="true" /></div><div className="fw-select-card is-disabled"><span>Card</span><span className="fw-muted">Coming soon</span></div><div className="fw-select-card is-disabled"><span>EasyPaisa / JazzCash</span><span className="fw-muted">Coming soon</span></div></div>
         <p className="fw-muted">Pay when your food arrives.</p>
       </section>
+      {vouchers.length > 0 && <section className="fw-panel"><h2>Voucher</h2>{vouchers.map(voucher => <div key={voucher.id} className="fw-row fw-between"><span>{voucher.label}</span><button type="button" aria-pressed={voucher.id === voucherId} onClick={() => dispatch(setVoucher(voucher.id === voucherId ? null : voucher.id))}>{voucher.id === voucherId ? 'Remove' : 'Apply'}</button></div>)}</section>}
     </div>
     <aside className="fw-panel fw-sticky fw-bill-rail"><h2>Order Summary</h2>
       {lines.map(line => <div key={line.id} className="fw-row fw-between fw-summary-line"><span>{line.quantity} × {line.name}</span><span>{money(line.quantity * line.price)}</span></div>)}
-      <Bill bill={bill} />{error && <p role="alert" className="fw-error">{error}</p>}
+      <Bill bill={bill} estimated={bill.estimated} />{bill.estimated && <p className="fw-muted" role="status">{quote?.status === 'loading' ? 'Confirming the total with the restaurant…' : 'Estimate only. The confirmed total comes from the server when you place the order.'}</p>}{quote?.status === 'error' && <p role="alert" className="fw-error">We could not confirm your total: {quote.error}</p>}{error && <p role="alert" className="fw-error">{error}</p>}
       <div className="fw-row fw-between"><Link to={`${base}/cart`}>Back to Cart</Link></div>
-      <button className="fw-primary fw-block" disabled={busy || !online || !lines.length}>{busy ? 'Placing order…' : `Place Order • ${money(bill.cartTotal)}`}</button>
+      <button className="fw-primary fw-block" disabled={busy || !online || !lines.length}>{busy ? 'Placing order…' : `Place Order • ${bill.estimated ? '~' : ''}${money(bill.cartTotal)}`}</button>
     </aside>
   </form>;
 }
@@ -189,24 +209,14 @@ function OrdersPage({ partner = false, compact = false, overview = false }) {
   const dispatch = useDispatch();
   const local = useSelector(partner ? selectPartnerOrders : selectMyOrders);
   const account = useSelector(selectPartnerAccount);
-  const [allowed, setAllowed] = useState(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
+  const realtime = useOrders(partner ? 'partner' : 'customer');
+  const allowed = realtime.kind === 'ready' || realtime.kind === 'empty' || realtime.stale;
+  const error = realtime.error ? realtime.message : '';
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const apiPartner = partner && Boolean(user?.accessToken || user?.refreshToken);
+  const apiPartner = partner && Boolean(user?.id);
   const { params, path, change } = useFilters();
-  useEffect(() => {
-    if (!apiPartner) return undefined;
-    let active = true;
-    const refresh = () => api.partner.orders().then(({ orders }) => {
-      if (active) { dispatch(mergeOrders(orders.map(apiOrderToLocal))); setAllowed(new Set(orders.map(order => String(order.id)))); setError(''); }
-    }).catch(() => { if (active) setError('Could not refresh orders.'); });
-    refresh();
-    const timer = setInterval(refresh, 10000);
-    return () => { active = false; clearInterval(timer); };
-  }, [apiPartner, user?.email, attempt, dispatch]);
-  const source = partner ? local.filter(order => order.source !== 'api' || (apiPartner && allowed?.has(String(order.id)))) : local;
+  const source = local;
   const visibleSource = overview ? source.filter(order => ['new', 'preparing', 'ready'].includes(partnerStage(order))) : source;
   const status = order => partner ? PARTNER_STAGE_LABELS[partnerStage(order)] : orderStatusLabel(order);
   const base = path.startsWith('/partner/preview') ? '/partner/preview' : '';
@@ -229,14 +239,14 @@ function OrdersPage({ partner = false, compact = false, overview = false }) {
   return <>
     {partner && !overview && !compact && <header className="fw-page-head"><div><span className="fw-kicker">KITCHEN OPERATIONS</span><h1 className="fw-page-title">Live Orders</h1><p className="fw-muted">Accept, prepare, and hand off orders in real time.</p></div></header>}
     {!partner && !overview && !compact && <header className="fw-page-head"><div><span className="fw-kicker">MY ORDERS</span><h1 className="fw-page-title">My Orders</h1><p className="fw-muted">Track live orders and revisit your past favourites.</p></div></header>}
-    {currentOrder && <section className="fw-panel fw-live-order"><div className="fw-row fw-between fw-live-head"><div><span className="fw-kicker">LIVE ORDER #{currentOrder.id}</span><h2>{currentOrder.restaurant} · {status(currentOrder)}</h2><p>{orderEtaText(currentOrder, restaurant.time)}</p></div><Link className="fw-button fw-primary" to={`${href(currentOrder)}/track`}>Track Live Order</Link></div>
+    {currentOrder && <section className="fw-panel fw-live-order"><div className="fw-row fw-between fw-live-head"><div><span className="fw-kicker">LIVE ORDER #{currentOrder.id}</span><h2>{currentOrder.restaurant} · {status(currentOrder)}</h2><p>{orderEtaText(currentOrder)}</p></div><Link className="fw-button fw-primary" to={`${href(currentOrder)}/track`}>Track Live Order</Link></div>
       <div className="fw-order-progress">{['Confirmed', 'Preparing', 'On the way', 'Delivered'].map((label, index) => {
         const at = { new: 0, preparing: 1, ready: 1, 'picked-up': 2, delivered: 3, rejected: 0 }[partnerStage(currentOrder)] ?? 0;
         return <div key={label} className={'fw-progress-step' + (index <= at ? ' is-done' : '')}><span className="fw-progress-bar" /><small>{label}</small></div>;
       })}</div>
       {currentOrder.rider && <div className="fw-live-rider"><strong>{currentOrder.rider.name}</strong><span>{currentOrder.rider.vehicle} • ★ {currentOrder.rider.rating}</span></div>}
     </section>}
-    {overview && <div className="fw-stat-grid">{[['Orders', real.length], ['Revenue', money(completed.reduce((sum, order) => sum + Number(order.total || 0), 0))], ['Rating', `${restaurant.rating} ★`]].map(([label, value]) => <section key={label} className="fw-panel"><h3>{label}</h3><strong>{value}</strong></section>)}</div>}
+    {overview && <div className="fw-stat-grid">{[['Orders', real.length], ['Revenue', money(completed.reduce((sum, order) => sum + Number(order.total || 0), 0))], ['Rating', `${account.store?.rating ?? 'New'} ★`]].map(([label, value]) => <section key={label} className="fw-panel"><h3>{label}</h3><strong>{value}</strong></section>)}</div>}
     <div className={pipeline ? 'fw-order-pipeline' : 'fw-filter-layout'}>
     {!pipeline && <FilterPanel fields={filterFields} />}
     <div>{overview && <h2>Live Orders</h2>}{partner && (overview || params.get('view') === 'table') && <div className="fw-row fw-toolbar"><button onClick={() => dispatch(loadPartnerExamples({ userKey: userKey(user), at: new Date().toISOString(), reset: Boolean(account.demoOrders?.length) }))}>{account.demoOrders?.length ? 'Reset sample orders' : 'Load sample orders'}</button>{overview && <Link to="/partner/orders">View All Orders</Link>}</div>}
@@ -244,26 +254,26 @@ function OrdersPage({ partner = false, compact = false, overview = false }) {
       {partner && !overview && <div className="fw-row fw-toolbar"><button aria-pressed={params.get('view') !== 'table'} onClick={() => change({view:''})}>Live Orders Pipeline</button><button aria-pressed={params.get('view') === 'table'} onClick={() => change({view:'table'})}>All orders table</button></div>}
       {pipeline ? <>
         <details className="fw-queue-filters"><summary>Filters{filterCount ? ` (${filterCount} active)` : ''}</summary><FilterPanel fields={filterFields} /></details>
-        {error && <p role="alert">{error} <button onClick={() => setAttempt(value => value + 1)}>Retry</button></p>}
+        {error && <p role="alert">{error} <button onClick={() => realtime.retry()}>Retry</button></p>}
         {apiPartner && !allowed && !error ? <p role="status">Loading orders…</p> : <div className="fw-pipeline">{[['new','Incoming'], ['preparing','Preparing'], ['ready','Monitor Pickup']].map(([stage,label], index) => {
           const lane = rows.filter(order => partnerStage(order) === stage);
           return <section key={stage} className="fw-lane" aria-label={label}><div className="fw-row fw-between"><h3>{index + 1}. {label}</h3><span className="fw-badge">{lane.length}</span></div>
             {lane.map(order => <article className="fw-panel" key={order.id}><div className="fw-row fw-between"><Link to={href(order)}>Order #{order.id}</Link><span className="fw-badge">{status(order)}</span></div><p>{order.items.map(item => `${item.name} ×${item.quantity}`).join(', ')}</p><p><strong>{money(order.total)}</strong> · {order.isPaid ? 'Paid' : 'Cash on Delivery'}</p>
               {order.pickupCode && stage === 'ready' && <p>Rider pickup code <strong>{order.pickupCode}</strong></p>}
               <div className="fw-row fw-lane-actions">{stage === 'new' ? <><Link className="fw-button" to={`${href(order)}?confirmReject=true`}>Reject</Link><Link className="fw-button fw-primary" to={href(order)}>Review &amp; Accept</Link></> : stage === 'preparing' ? <button className="fw-primary" disabled={busy} onClick={async () => {
-                setBusy(true); try { const ok = await dispatch(transitionPartnerOrder({id:order.id,stage:'ready'})); setNotice(ok ? 'Order marked ready.' : 'Could not mark this order ready.'); } finally { setBusy(false); }
+                setBusy(true); try { const result = await dispatch(transitionPartnerOrder({id:order.id,stage:'ready'})); setNotice(result.ok ? 'Order marked ready.' : result.error); } finally { setBusy(false); }
               }}>Mark Ready for Pickup</button> : <Link to={href(order)}>Update Pickup Status</Link>}</div>
             </article>)}{!lane.length && <p>No orders in this stage.</p>}</section>;
         })}</div>}
       </> :
-      <DataTable name="Orders" columns={columns} rows={rows} loading={apiPartner && !allowed && !error} error={error} onRetry={() => setAttempt(value => value + 1)} initialOrder={{ key: 'date', dir: -1 }} empty="No matching orders."
+      <DataTable name="Orders" columns={columns} rows={rows} loading={Boolean(user?.id && realtime.kind !== 'idle' && !allowed && !error)} error={error} onRetry={() => realtime.retry()} initialOrder={{ key: 'date', dir: -1 }} empty="No matching orders."
         bulkActions={partner || base ? undefined : (selection, clear) => {
           const eligible = selection.filter(row => partnerStage(row) === 'new');
           if (!eligible.length) return null;
           return <button disabled={busy} onClick={() => confirmAction({ title: `Cancel ${eligible.length} orders?`, message: 'Only orders not yet accepted can be cancelled.', confirmLabel: 'Cancel orders', onConfirm: async () => {
             setBusy(true); setNotice('Cancelling orders…');
             const results = await Promise.allSettled(eligible.map(row => Promise.resolve().then(() => dispatch(cancelMyOrder(row.id)))));
-            const count = results.filter(result => result.status === 'fulfilled' && result.value).length;
+            const count = results.filter(result => result.status === 'fulfilled' && result.value?.ok).length;
             setNotice(`${count} cancelled${count < eligible.length ? ` · ${eligible.length - count} could not be cancelled` : ''}.`); clear(); setBusy(false);
           } })}>{busy ? 'Cancelling…' : `Cancel eligible (${eligible.length})`}</button>;
         }}
@@ -279,17 +289,18 @@ function StoreAvailability() {
   const [busy, setBusy] = useState(false);
   return <section className="fw-panel fw-row fw-between"><div><h2>Accepting Orders</h2><p>Pause incoming customer orders when your kitchen is busy.</p></div><div><label className="fw-toggle"><input type="checkbox" checked={account.online} disabled={busy} onChange={async event => {
       const online = event.target.checked; setBusy(true); setNotice('');
-      try { if (!await dispatch(setPartnerAvailability(online))) setNotice('Could not update availability.'); }
+      try { const result = await dispatch(setPartnerAvailability(online)); if (!result.ok) setNotice(result.error); }
       finally { setBusy(false); }
     }} />{account.online ? 'Online' : 'Offline'}</label>{notice && <p role="status">{notice}</p>}</div></section>;
 }
 
 function OverviewPage() {
   const account = useSelector(selectPartnerAccount);
+  const { profile } = usePartner();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
   return <>
-    <header className="fw-page-head"><div><span className="fw-kicker">PARTNER PORTAL</span><h1 className="fw-page-title">Good {greeting}, {account.profile.name || restaurant.name}</h1><p className="fw-muted">Here is what is happening in your kitchen today.</p></div>
+    <header className="fw-page-head"><div><span className="fw-kicker">PARTNER PORTAL</span><h1 className="fw-page-title">Good {greeting}, {profile.name || 'Your restaurant'}</h1><p className="fw-muted">Here is what is happening in your kitchen today.</p></div>
       <div className="fw-row fw-page-actions"><Link className="fw-button fw-primary" to="/partner/orders">Open Live Orders</Link><Link to="/partner/menu/new">Add Item</Link><Link to="/partner/menu">Manage Menu</Link><Link to="/partner/store">Store</Link><Link to="/partner/preview/home">Customer Experience</Link></div></header>
     <OrdersPage partner overview /><StoreAvailability />
   </>;
@@ -306,64 +317,64 @@ function PriceEditor({ row, onSave }) {
 }
 
 function MenuPage() {
-  const user = useSelector(state => state.auth.user);
   const items = useSelector(selectMenuItems);
   const categories = useSelector(selectMenuCategories);
-  const hidden = useSelector(state => state.menu.unavailable);
-  const store = useStore();
   const dispatch = useDispatch();
-  const [order, setOrder] = useSaved(`menu-order:${user.email}`, []);
-  const [past, setPast] = useState([]);
-  const [future, setFuture] = useState([]);
   const [dragging, setDragging] = useState(null);
   const [message, announce] = useState('');
+  const [error, setError] = useState('');
   const { params } = useFilters();
-  const ordered = [...items].sort((a, b) => (order.includes(a.id) ? order.indexOf(a.id) : Infinity) - (order.includes(b.id) ? order.indexOf(b.id) : Infinity));
-  const status = row => hidden.includes(row.id) ? 'Hidden' : 'Available';
-  const snapshot = () => ({ menu: store.getState().menu, order });
-  function edit(label, work) {
-    setPast([...past.slice(-19), snapshot()]); setFuture([]); work(); announce(label);
-  }
-  function restore(redo) {
-    const stack = redo ? future : past;
-    if (!stack.length) return;
-    const value = stack.at(-1);
-    if (redo) { setPast([...past, snapshot()]); setFuture(future.slice(0, -1)); }
-    else { setFuture([...future, snapshot()]); setPast(past.slice(0, -1)); }
-    dispatch(loadMenu(value.menu)); setOrder(value.order); announce(redo ? 'Change redone' : 'Change undone');
+  // The menu lives on the server (/partner/menu): every change waits for the API and failures show its message.
+  const ordered = items;
+  const status = row => row.available === false ? 'Hidden' : 'Available';
+  async function edit(label, request) {
+    setError('');
+    const result = await request();
+    if (result.ok) announce(label); else { announce(''); setError(result.error); }
+    return result;
   }
   function move(from, to) {
     const ids = ordered.map(item => item.id); const a = ids.indexOf(from); const b = ids.indexOf(to);
     if (a < 0 || b < 0 || a === b) return;
-    ids.splice(a, 1); ids.splice(b, 0, from); edit('Menu order updated', () => setOrder(ids));
+    ids.splice(a, 1); ids.splice(b, 0, from); edit('Menu order updated', () => dispatch(reorderPartnerMenu(ids)));
   }
   const rows = ordered.filter(row => contains(params.get('q'), row.name, row.category) && (!params.get('category') || row.category === params.get('category')) && (!params.get('availability') || status(row) === params.get('availability')));
   const editUrl = row => `/partner/menu/${safeId(row.id)}/edit`;
   const columns = [column('name', 'Item', row => row.name, row => <Link to={editUrl(row)}>{row.name}</Link>), column('category', 'Category', row => row.category),
-    column('price', 'Price', row => money(row.price), row => <PriceEditor row={row} onSave={price => edit('Price saved', () => dispatch(saveMenuItem({ ...row, price })))} />, row => row.price),
-    column('availability', 'Availability', status, row => <label className="fw-toggle"><input type="checkbox" checked={status(row) === 'Available'} aria-label={`${row.name} available`} onChange={() => edit('Availability updated', () => dispatch(toggleMenuItem(row.id)))} />{status(row)}</label>),
+    column('price', 'Price', row => money(row.price), row => <PriceEditor row={row} onSave={price => edit('Price saved', () => dispatch(savePartnerMenuItem({ id: row.id, price })))} />, row => row.price),
+    column('availability', 'Availability', status, row => <label className="fw-toggle"><input type="checkbox" checked={status(row) === 'Available'} aria-label={`${row.name} available`} onChange={() => edit('Availability updated', () => dispatch(setPartnerMenuItemAvailability(row.id, status(row) === 'Hidden')))} />{status(row)}</label>),
     column('position', 'Order', row => ordered.findIndex(item => item.id === row.id) + 1, row => {
       const i = ordered.findIndex(item => item.id === row.id);
       return <div className="fw-row" onDragOver={event => { if (dragging) event.preventDefault(); }} onDrop={event => { if (dragging) { event.preventDefault(); move(dragging, row.id); setDragging(null); } }}>
-        <span draggable title="Drag to reorder" onDragStart={event => { event.dataTransfer.setData('text/plain', row.id); setDragging(row.id); }} onDragEnd={() => setDragging(null)}>⠿</span>
+        <span draggable title="Drag to reorder" onDragStart={event => { event.dataTransfer.setData('text/plain', row.id); setDragging(row.id); }} onDragEnd={() => setDragging(null)}>⋮⋮</span>
         <button aria-label={`Move ${row.name} up`} disabled={!i} onClick={() => move(row.id, ordered[i - 1]?.id)}>↑</button>
         <button aria-label={`Move ${row.name} down`} disabled={i === ordered.length - 1} onClick={() => move(row.id, ordered[i + 1]?.id)}>↓</button>
       </div>;
     })];
-  const setAvailability = (selection, makeAvailable) => edit('Availability updated', () => {
-    for (const row of selection) if (hidden.includes(row.id) === makeAvailable) dispatch(toggleMenuItem(row.id));
+  const setAvailability = (selection, makeAvailable) => edit('Availability updated', async () => {
+    for (const row of selection) if ((row.available !== false) !== makeAvailable) {
+      const result = await dispatch(setPartnerMenuItemAvailability(row.id, makeAvailable));
+      if (!result.ok) return result;
+    }
+    return { ok: true };
+  });
+  const archive = selection => edit('Menu items deleted', async () => {
+    for (const row of selection) {
+      const result = await dispatch(archivePartnerMenuItem(row.id));
+      if (!result.ok) return result;
+    }
+    return { ok: true };
   });
   return <>
-    <header className="fw-page-head"><div><span className="fw-kicker">MENU</span><h1 className="fw-page-title">Menu Management</h1><p className="fw-muted">Update prices, availability, and item order.</p></div></header>
-    <div className="fw-row fw-toolbar"><Link className="fw-button fw-primary" to="/partner/menu/new">+ Add New Item</Link><button onClick={() => restore(false)} disabled={!past.length}>Undo</button><button onClick={() => restore(true)} disabled={!future.length}>Redo</button><span role="status">{message}</span></div>
+    <header className="fw-page-head"><div><span className="fw-kicker">MENU</span><h1 className="fw-page-title">Menu Management</h1><p className="fw-muted">Update prices, availability, and item order. Changes are saved to your restaurant.</p></div></header>
+    <div className="fw-row fw-toolbar"><Link className="fw-button fw-primary" to="/partner/menu/new">+ Add New Item</Link><span role="status">{message}</span>{error && <span role="alert" className="fw-error">{error}</span>}</div>
     <div className="fw-filter-layout"><FilterPanel fields={[searchField, { key: 'category', label: 'Category', options: categories }, { key: 'availability', label: 'Availability', options: ['Available', 'Hidden'] }]} />
       <DataTable name="Menu" rows={rows} columns={columns} actions={(row, close) => <><Link onClick={close} to={editUrl(row)}>Edit</Link><button onClick={() => { close(); setAvailability([row], status(row) === 'Hidden'); }}>{status(row) === 'Hidden' ? 'Make available' : 'Hide item'}</button></>}
         bulkActions={(selection, clear) => <><button onClick={() => setAvailability(selection, true)}>Make available</button><button onClick={() => setAvailability(selection, false)}>Hide</button>
-          <button onClick={() => confirmAction({ title: `Delete ${selection.length} menu items?`, confirmLabel: 'Delete', onConfirm: () => { edit('Menu items deleted', () => selection.forEach(row => dispatch(deleteMenuItem(row.id)))); clear(); } })}>Delete selected</button></>} />
+          <button onClick={() => confirmAction({ title: `Delete ${selection.length} menu items?`, confirmLabel: 'Delete', onConfirm: () => { archive(selection); clear(); } })}>Delete selected</button></>} />
     </div>
   </>;
 }
-
 function AccountNav() {
   const { path } = useBrowser();
   const base = path.startsWith('/partner/preview') ? '/partner/preview' : '';
@@ -379,7 +390,8 @@ export function AccountLayout({ children }) {
 
 function AccountPage() {
   const user = useSelector(state => state.auth.user);
-  const { profile, reviews } = useSelector(selectCustomer);
+  const { profile } = useSelector(selectCustomer);
+  const reviews = useSelector(selectMyReviews);
   const orders = useSelector(selectMyOrders);
   const points = useSelector(selectPoints);
   const dispatch = useDispatch();
@@ -409,6 +421,9 @@ function AddressEditor({ address, back, savedPath, user }) {
   const { go } = useBrowser();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Addresses need coordinates. With no Mapbox token the API answers LOCATION_REQUIRED and the form offers a labelled fictional point.
+  const [location, setLocation] = useState(null);
+  const [needsLocation, setNeedsLocation] = useState(false);
   return <form className="fw-panel fw-form" onSubmit={async event => {
     event.preventDefault(); if (busy) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
@@ -416,8 +431,8 @@ function AddressEditor({ address, back, savedPath, user }) {
     if (!fields.label || !fields.street || !fields.city) { setError('Enter a label, street address, and city.'); return; }
     setBusy(true); setError('');
     try {
-      const result = await dispatch(saveCustomerAddress({ userKey: userKey(user), address: { ...address, id: address?.id || String(Date.now()), ...fields } }));
-      if (result.ok) go(savedPath, true); else setError(result.error);
+      const result = await dispatch(saveCustomerAddress({ userKey: userKey(user), address: { ...address, id: address?.id || String(Date.now()), ...fields, ...(location ? { location } : {}) } }));
+      if (result.ok) go(savedPath, true); else { setError(result.error); setNeedsLocation(['LOCATION_REQUIRED', 'GEOCODING_UNAVAILABLE'].includes(result.code)); }
     } catch { setError('Could not save this address.'); }
     finally { setBusy(false); }
   }}>
@@ -426,6 +441,7 @@ function AddressEditor({ address, back, savedPath, user }) {
     <label>Street / House / Block<input required name="street" minLength={3} maxLength={255} defaultValue={address?.street} /></label>
     <label>City<input required name="city" minLength={2} maxLength={60} defaultValue={address?.city} /></label>
     {error && <p role="alert" className="fw-error">{error}</p>}
+    {(needsLocation || location) && <p><button type="button" className="fw-secondary" disabled={Boolean(location)} onClick={() => { setLocation({ lat: 31.4697, lng: 74.2728 }); setError(''); }}>{location ? 'Sample location selected (fictional point in Lahore)' : 'Use a sample location (fictional point in Lahore)'}</button></p>}
     <div className="fw-row fw-form-footer"><Link to={back}>Cancel</Link><button className="fw-primary" disabled={busy}>{busy ? 'Saving…' : 'Save address'}</button></div>
   </form>;
 }
@@ -473,17 +489,17 @@ function History() {
 
 function ReviewTable({ partner = false }) {
   const actual = usePartnerReviews();
-  const { reviews } = useSelector(selectCustomer);
+  const reviews = useSelector(selectMyReviews);
   const { params, path } = useFilters();
   const base = path.startsWith('/partner/preview') ? '/partner/preview' : '';
   const source = partner ? (actual.length ? actual : samplePartnerReviews) : reviews;
   const summary = ratingSummary(source);
-  const rows = source.filter(review => contains(params.get('q'), review.author, review.dishName, review.text, ...(review.tags || [])) &&
+  const rows = source.filter(review => contains(params.get('q'), review.author, review.dishName, review.text, review.comment, ...(review.tags || [])) &&
     (!params.get('rating') || (params.get('rating') === 'Low ratings' ? review.rating <= 3 : review.rating === Number(params.get('rating')[0]))));
   const columns = [column('dish', 'Dish', row => row.dishName),
     column('name', partner ? 'Customer' : 'Restaurant', row => partner ? row.author : row.restaurant),
     column('rating', 'Rating', row => `${row.rating} ★`, null, row => row.rating), column('date', 'Date', row => row.dateLabel || date(row.createdAt)),
-    column('review', 'Review', row => row.text || 'The customer left a star rating.'), column('tags', 'Tags', row => row.tags?.join(' · ') || '')];
+    column('review', 'Review', row => row.text || row.comment || 'The customer left a star rating.'), column('tags', 'Tags', row => row.tags?.join(' · ') || '')];
   return <>
     {partner ? <section className="fw-panel fw-review-summary">
       <div className="fw-review-head"><div><span className="fw-kicker">CUSTOMER FEEDBACK</span><h1 className="fw-page-title">Reviews</h1></div>
@@ -525,7 +541,7 @@ function ProofPage({ route }) {
 export function WorkspaceLayout({ page, children }) {
   const { path, go } = useBrowser();
   const rider = useRider();
-  const signedIn = useSelector(state => Boolean(state.auth.user?.accessToken || state.auth.user?.refreshToken));
+  const signedIn = useSelector(selectHasApiSession);
   const dispatch = useDispatch();
   const logout = () => confirmLogout(() => { dispatch(signOut()); go('/sign-in', true); });
   if (page.path.startsWith('/account')) return <AccountLayout>{children}</AccountLayout>;

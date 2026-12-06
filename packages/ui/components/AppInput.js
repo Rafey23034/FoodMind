@@ -36,7 +36,7 @@ export default function AppInput({
         ]}
         {...props}
       />
-      {error ? <AppText variant="small" color={COLORS.danger}>{error}</AppText> : null}
+      {error ? <AppText variant="small" color={COLORS.dangerText} accessibilityRole="alert">{error}</AppText> : null}
     </View>
   );
 }
@@ -49,12 +49,12 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     backgroundColor: COLORS.inputBackground,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.controlBorder,
     borderRadius: RADIUS.md,
     minHeight: 50,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
   },
   multiline: { minHeight: 100, textAlignVertical: 'top' },
-  errorBorder: { borderColor: COLORS.danger },
+  errorBorder: { borderColor: COLORS.dangerText },
 });

@@ -17,7 +17,10 @@
     "api": "npm run start --workspace @foodmind/api",
     "ai:server": "npm run start --workspace @foodmind/api",
     "test:api": "npm run test --workspace @foodmind/api",
-    "api:smoke": "npm run smoke --workspace @foodmind/api",
-    "api:test-db": "powershell -ExecutionPolicy Bypass -File database/reset_test_db.ps1"
+    "test:emulator": "firebase emulators:exec --only auth,firestore --project foodmind-d01fc \"node --test --test-concurrency=1 apps/api/test/*.test.js firebase/tests/*.test.js packages/core/tests/*.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase-tools": "^15.38.1"
   }
 }

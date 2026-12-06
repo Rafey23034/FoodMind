@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
+import { selectHasApiSession } from '../redux/authSlice';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { routes } from './routes';
 import useRider from '../components/rider/useRider';
@@ -56,7 +57,7 @@ function RiderProfileStack() {
 }
 // One live connection for all rider screens while signed in through the API.
 function RiderMainTabs() {
-  const apiSession = useSelector(state => Boolean(state.auth.user?.accessToken || state.auth.user?.refreshToken));
+  const apiSession = useSelector(selectHasApiSession);
   const live = useRiderRealtime(apiSession);
   return <RiderLiveContext.Provider value={live}>
     <RiderTabs Jobs={RiderJobsStack} Earnings={RiderEarningsStack} Profile={RiderProfileStack} />

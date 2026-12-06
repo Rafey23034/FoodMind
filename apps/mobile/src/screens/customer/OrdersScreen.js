@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { openCart } from '../../navigation/customerNavigation';
@@ -11,9 +11,9 @@ import OrderProgress from '../../components/customer/OrderProgress';
 import { EmptyState, ui } from '../../components/customer/ui';
 import { reorder } from '../../redux/cartSlice';
 import { selectMyOrders } from '../../redux/ordersSlice';
-import { syncCustomerData } from '../../redux/apiThunks';
+import { useOrders } from '../../hooks/useRealtimeOrders';
 import { routes } from '../../navigation/routes';
-import { formatPrice, restaurant } from '../../data/catalog';
+import { formatPrice } from '../../data/catalog';
 import { isClosedOrder, orderStatusLabel, orderEtaText, riderLine } from '../../data/orderHelpers';
 import { COLORS } from '../../theme/colors';
 import { RADIUS } from '../../theme/spacing';
@@ -21,14 +21,8 @@ import { RADIUS } from '../../theme/spacing';
 export default function OrdersScreen({ navigation }) {
   const dispatch = useDispatch();
   const orders = useSelector(selectMyOrders);
-  const apiSession = useSelector(state => Boolean(state.auth.user?.accessToken || state.auth.user?.refreshToken));
+  const realtime = useOrders('customer');
   const [selectedTab, setSelectedTab] = useState('active');
-  useEffect(() => {
-    if (!apiSession) return undefined;
-    dispatch(syncCustomerData());
-    const timer = setInterval(() => dispatch(syncCustomerData()), 10000);
-    return () => clearInterval(timer);
-  }, [apiSession, dispatch]);
   const activeOrders = orders.filter(order => !isClosedOrder(order));
   const pastOrders = orders.filter(isClosedOrder);
 
@@ -64,7 +58,7 @@ export default function OrdersScreen({ navigation }) {
       </View>
 
       {selectedTab === 'active' ? <>
-        {activeOrders.length === 0 ? <EmptyState icon="bag" title="No active orders">Orders you place will show their live status here.</EmptyState>
+        {activeOrders.length === 0 ? <EmptyState icon="bag" title={realtime.loading ? "Loading orders…" : realtime.error ? "Could not load live orders" : "No active orders"}>Orders you place will show their live status here.</EmptyState>
           : activeOrders.map(order => (
             <View key={order.id} style={[ui.card, styles.activeOrderCard]}>
               <View style={ui.between}>
@@ -76,7 +70,7 @@ export default function OrdersScreen({ navigation }) {
                 <View style={styles.etaIcon}><Icon name="clock" size={15} color={COLORS.white} /></View>
                 <View style={ui.flex}>
                   <AppText variant="caption" color={COLORS.textSecondary}>Estimated arrival</AppText>
-                  <AppText style={ui.bold}>{orderEtaText(order, restaurant.time)}</AppText>
+                  <AppText style={ui.bold}>{orderEtaText(order)}</AppText>
                 </View>
               </View>
               <OrderProgress status={order.status} />

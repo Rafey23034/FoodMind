@@ -4,7 +4,8 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { addItem } from '../../redux/cartSlice';
-import { customerKey, selectIsFavorite, toggleFavorite } from '../../redux/customerSlice';
+import { selectIsFavorite } from '../../redux/customerSlice';
+import { toggleFavouriteDish } from '../../redux/apiThunks';
 import { selectMenuItems } from '../../redux/menuSlice';
 import BackButton from '../../components/BackButton';
 import BagIcon from '../../components/icons/BagIcon';
@@ -27,10 +28,9 @@ import { TYPOGRAPHY } from '../../theme/typography';
 
 export default function DishDetailScreen({ navigation, route }) {
   const dispatch = useDispatch();
-  const user = useSelector(state => state.auth.user);
   const dish = useSelector(state => findDish(route.params?.dishId, selectMenuItems(state)));
-  const unavailable = useSelector(state => Boolean(dish) && state.menu.unavailable.includes(dish.id));
-  const favorite = useSelector(state => selectIsFavorite(state, route.params?.dishId));
+  const unavailable = Boolean(dish) && dish.available === false;
+  const favorite = useSelector(state => selectIsFavorite(state, route.params?.dishId, dish?.restaurantId));
   const [message, setMessage] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [extraChicken, setExtraChicken] = useState(false);
@@ -39,7 +39,8 @@ export default function DishDetailScreen({ navigation, route }) {
     <AppButton title="Back" variant="outline" onPress={() => navigation.goBack()} />
   </ScreenFrame>;
   const canCustomize = (dish.tags || []).includes('chicken');
-  const unitPrice = dish.price + (extraChicken ? pricing.extraChicken : 0);
+  const extraPrice = (dish.options || []).find(option => option.id === 'extra-chicken')?.priceDelta ?? pricing.extraChicken;
+  const unitPrice = dish.price + (extraChicken ? extraPrice : 0);
   const total = unitPrice * quantity;
   const photo = getFoodPhoto(dish);
   const label = dish.bestseller ? 'BESTSELLER' : dish.recommended ? 'FOODMIND PICK' : dish.category.toUpperCase();
@@ -51,7 +52,7 @@ export default function DishDetailScreen({ navigation, route }) {
   return <SafeAreaView style={styles.screen} edges={['top']}><View style={styles.screen}>
     <View style={styles.heroTop}>
       <BackButton onPress={() => navigation.goBack()} />
-      <Pressable onPress={() => dispatch(toggleFavorite({ userKey: customerKey(user), dishId: dish.id }))} style={styles.circleButton}
+      <Pressable onPress={async () => { const result = await dispatch(toggleFavouriteDish(dish.id, dish.restaurantId || restaurant.id)); if (!result.ok) setMessage(result.error); }} style={styles.circleButton}
         accessibilityRole="button" accessibilityLabel={favorite ? 'Remove from favourites' : 'Save to favourites'} accessibilityState={{ selected: favorite }}>
         {favorite ? <HeartFilledIcon /> : <HeartIcon />}
       </Pressable>
@@ -63,7 +64,7 @@ export default function DishDetailScreen({ navigation, route }) {
       <Animated.View entering={FadeIn.duration(300)} style={styles.info}>
         <AppText variant="caption" color={COLORS.primary} style={styles.eyebrow}>{label}</AppText>
         <AppText variant="heading">{dish.name}</AppText>
-        <AppText variant="small" color={COLORS.textSecondary}>{restaurant.name}</AppText>
+        <AppText variant="small" color={COLORS.textSecondary}>{dish.restaurant || restaurant.name}</AppText>
         <View style={styles.meta}>
           <AppText variant="heading" color={COLORS.primary}>{formatPrice(dish.price)}</AppText>
           <View style={styles.ratingRow}><StarIcon /><AppText variant="small" color={COLORS.warning} style={styles.bold}>{ratingLabel(dish)}</AppText></View>
@@ -72,10 +73,10 @@ export default function DishDetailScreen({ navigation, route }) {
         {unavailable ? <Notice warning icon="clock" title="Currently unavailable">The restaurant has paused this dish for now.</Notice> : <>
           <AppText variant="subheading" style={styles.heading}>Customize</AppText>
           {canCustomize ? <Pressable onPress={() => setExtraChicken(!extraChicken)} style={styles.checkboxRow}
-            accessibilityRole="checkbox" accessibilityState={{ checked: extraChicken }} accessibilityLabel={`Extra chicken, plus ${formatPrice(pricing.extraChicken)}`}>
+            accessibilityRole="checkbox" accessibilityState={{ checked: extraChicken }} accessibilityLabel={`Extra chicken, plus ${formatPrice(extraPrice)}`}>
             <View style={[styles.checkbox, extraChicken && styles.checkboxChecked]}><AppText variant="small" color={COLORS.white} style={styles.bold}>{extraChicken ? '✓' : ''}</AppText></View>
             <AppText variant="small" style={[styles.bold, styles.flex]}>Extra Chicken</AppText>
-            <AppText variant="small" color={COLORS.textSecondary}>+ {formatPrice(pricing.extraChicken)}</AppText>
+            <AppText variant="small" color={COLORS.textSecondary}>+ {formatPrice(extraPrice)}</AppText>
           </Pressable> : <AppText variant="small" color={COLORS.textSecondary}>No customizations available for this dish.</AppText>}
         </>}
       </Animated.View>

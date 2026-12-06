@@ -1,107 +1,69 @@
-const bcrypt = require('bcryptjs');
-const db = require('../db');
-const { unauthorized, conflict } = require('../errors');
-const { publicUser } = require('../middleware/auth');
+const { FieldValue } = require('firebase-admin/firestore');
+const firebase = require('../firebase');
+const { conflict } = require('../errors');
 
-const USER_COLUMNS = 'id, role, full_name, email, phone, avatar_url, status, created_at';
+const ROLES = ['customer', 'partner', 'rider'];
 
-async function findUserByEmail(email) {
-  return db.one(`SELECT ${USER_COLUMNS}, password_hash FROM users WHERE email = ?`, [email]);
+// Indirection so tests can supply an in-memory Auth/Firestore without the emulator.
+const deps = {
+  auth: () => firebase.adminAuth(),
+  db: () => firebase.adminDb(),
+};
+
+const userRef = uid => deps.db().collection('users').doc(uid);
+
+const defaultApproval = role => (role === 'customer' ? 'approved' : 'pending');
+
+async function getProfile(uid) {
+  const snapshot = await userRef(uid).get();
+  return snapshot.exists ? snapshot.data() : null;
 }
 
-async function findUserById(id) {
-  return db.one(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, [id]);
-}
-
-async function userDetails(id) {
-  const user = await findUserById(id);
-  if (!user) return null;
-  return withProfile(user);
-}
-
-async function withProfile(user) {
-  const id = user.id;
-  let profile = null;
-  if (user.role === 'partner') {
-    profile = await db.one(
-      `SELECT p.user_id, r.id AS restaurant_id, r.name AS restaurant_name, r.status AS restaurant_status,
-              r.is_accepting_orders
-         FROM partners p LEFT JOIN restaurants r ON r.partner_id = p.user_id
-        WHERE p.user_id = ? ORDER BY r.id LIMIT 1`,
-      [id]
-    );
-  }
-  if (user.role === 'rider') {
-    profile = await db.one(
-      `SELECT user_id, city, vehicle_type, vehicle_registration, status, is_online
-         FROM riders WHERE user_id = ?`,
-      [id]
-    );
-  }
-
+// API user shape sent to clients. `base` carries the verified identity, `profile` the users/{uid} document.
+function toApiUser(base, profile) {
   return {
-    ...publicUser(user),
-    profile: profile ? {
-      ...profile,
-      restaurantId: profile.restaurant_id ? String(profile.restaurant_id) : undefined,
-      restaurantName: profile.restaurant_name || undefined,
-      restaurantStatus: profile.restaurant_status || undefined,
-      isAcceptingOrders: profile.is_accepting_orders == null ? undefined : Boolean(profile.is_accepting_orders),
-      isOnline: profile.is_online == null ? undefined : Boolean(profile.is_online),
-    } : null,
+    id: base.id,
+    name: profile?.name ?? base.name ?? null,
+    email: base.email ?? profile?.email ?? null,
+    role: base.role,
+    phone: profile?.phone || null,
+    avatarUrl: profile?.avatarUrl || null,
+    approvalStatus: base.approvalStatus ?? profile?.approvalStatus ?? defaultApproval(base.role),
   };
 }
 
-async function register({ name, email, password, role = 'customer', phone, city, vehicleType, vehicleRegistration }) {
-  const normalizedEmail = String(email).trim().toLowerCase();
-  const existing = await findUserByEmail(normalizedEmail);
-  if (existing) throw conflict('An account with this email already exists.');
+// Creates users/{uid} and the `role` claim. The role is set once: a different role is a conflict and the
+// same role is idempotent, re-applying the claim in case an earlier attempt stored the profile but not the claim.
+async function createProfile(identity, { name, phone, role }) {
+  if (identity.role && identity.role !== role) throw conflict('Your account role is already set and cannot be changed.', 'ROLE_ALREADY_SET');
 
-  const hash = await bcrypt.hash(password, 10);
-  const userId = await db.transaction(async connection => {
-    const [result] = await connection.query(
-      'INSERT INTO users (role, full_name, email, phone, password_hash) VALUES (?, ?, ?, ?, ?)',
-      [role, name.trim(), normalizedEmail, phone || null, hash]
-    );
-    const id = result.insertId;
-
-    if (role === 'partner') {
-      await connection.query('INSERT INTO partners (user_id) VALUES (?)', [id]);
-    } else if (role === 'rider') {
-      await connection.query(
-        `INSERT INTO riders (user_id, city, vehicle_type, vehicle_registration)
-         VALUES (?, ?, ?, ?)`,
-        [
-          id,
-          city || 'Lahore',
-          ['motorbike', 'scooter', 'bicycle'].includes(vehicleType) ? vehicleType : 'motorbike',
-          vehicleRegistration || `TMP-${id}`,
-        ]
-      );
-    } else {
-      await connection.query('INSERT INTO customers (user_id) VALUES (?)', [id]);
+  const ref = userRef(identity.uid);
+  const { created, profile } = await deps.db().runTransaction(async transaction => {
+    const snapshot = await transaction.get(ref);
+    if (snapshot.exists) {
+      const existing = snapshot.data();
+      if (existing.role !== role) throw conflict('Your account role is already set and cannot be changed.', 'ROLE_ALREADY_SET');
+      return { created: false, profile: existing };
     }
-
-    return id;
+    const data = {
+      role,
+      name,
+      email: identity.email || null,
+      phone: phone || null,
+      status: 'active',
+      approvalStatus: defaultApproval(role),
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    transaction.set(ref, data);
+    return { created: true, profile: data };
   });
 
-  return userDetails(userId);
+  await deps.auth().setCustomUserClaims(identity.uid, { role });
+  return {
+    created,
+    user: toApiUser({ id: identity.uid, email: identity.email, role }, profile),
+  };
 }
 
-async function login({ email, password }) {
-  const user = await findUserByEmail(String(email).trim().toLowerCase());
-  if (!user || user.status !== 'active') throw unauthorized('Email or password is incorrect.');
-
-  const matches = await bcrypt.compare(password, user.password_hash);
-  if (!matches) throw unauthorized('Email or password is incorrect.');
-
-  return withProfile(user);
-}
-
-async function refresh(userId) {
-  const user = await findUserById(userId);
-  if (!user || user.status !== 'active') throw unauthorized('Account is not available.');
-  return withProfile(user);
-}
-
-module.exports = { register, login, refresh, userDetails };
+module.exports = { ROLES, deps, getProfile, toApiUser, createProfile, defaultApproval };

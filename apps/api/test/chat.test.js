@@ -4,6 +4,7 @@ const http = require('node:http');
 const { buildGeminiRequest, cleanResult, getChatReply } = require('../src/services/chat');
 const config = require('../src/config');
 const app = require('../src/app');
+const { installFakeAuth } = require('./helpers/fake-auth');
 const httpFetch = fetch;
 
 const menu = [
@@ -21,7 +22,10 @@ function fakeGemini(answer) {
   return { calls, fetchImpl };
 }
 
+let authToken;
+
 async function startApi(t, fetchImpl) {
+  authToken = installFakeAuth(t)({ id: 1, role: 'customer' });
   t.mock.method(global, 'fetch', fetchImpl);
   const previousKey = config.gemini.apiKey;
   config.gemini.apiKey = 'test';
@@ -77,16 +81,18 @@ test('getChatReply skips thinking parts and returns the cleaned answer', async (
 });
 
 test('Express validates and serves the AI chat under both prefixes', async t => {
-  const { fetchImpl } = fakeGemini({ reply: 'Sure.', recommendations: [{ dishId: 'creamy-pasta', reason: 'Fits' }], suggestions: ['Cheaper'] });
+  const { fetchImpl } = fakeGemini({ reply: 'Sure.', recommendations: [{ dishId: 'creamy-pasta', reason: 'Fits' }], suggestions: ['Cheaper'], source: 'gemini' });
   const base = await startApi(t, fetchImpl);
-  const post = (path, body) => httpFetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const post = (path, body) => httpFetch(base + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` }, body: JSON.stringify(body),
+  });
   for (const prefix of ['/api/ai', '/api/v1/ai']) {
     assert.equal((await post(`${prefix}/chat`, { menu })).status, 400);
     assert.equal((await post(`${prefix}/chat`, { prompt: 'pasta' })).status, 400);
     assert.equal((await post(`${prefix}/chat`, null)).status, 400);
     const ok = await post(`${prefix}/chat?source=app`, { menu, prompt: 'pasta', history: [] });
     assert.equal(ok.status, 200);
-    assert.deepEqual(await ok.json(), { reply: 'Sure.', title: '', recommendations: [{ dishId: 'creamy-pasta', reason: 'Fits' }], suggestions: ['Cheaper'] });
+    assert.deepEqual(await ok.json(), { reply: 'Sure.', title: '', recommendations: [{ dishId: 'creamy-pasta', reason: 'Fits' }], suggestions: ['Cheaper'], source: 'gemini' });
     assert.equal((await post(`${prefix}/recommendations`, { menu, prompt: 'pasta' })).status, 404);
   }
 });
@@ -96,7 +102,7 @@ test('Gemini failures return a generic 502 without internal details', async t =>
   const base = await startApi(t, fetchImpl);
   t.mock.method(console, 'error', () => {});
   const res = await httpFetch(`${base}/api/ai/chat`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
     body: JSON.stringify({ menu, prompt: 'pasta' }),
   });
   assert.equal(res.status, 502);
@@ -107,14 +113,16 @@ test('Gemini failures return a generic 502 without internal details', async t =>
 test('Express handles malformed and oversized JSON, unknown routes and CORS', async t => {
   const base = await startApi(t, async () => { throw new Error('Gemini must not be called'); });
   const post = body => httpFetch(`${base}/api/ai/chat`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` }, body,
   });
   assert.equal((await post('{')).status, 400);
   assert.equal((await post(JSON.stringify({ prompt: 'x'.repeat(1024 * 1024) }))).status, 413);
   assert.equal((await httpFetch(`${base}/api/ai/missing`)).status, 404);
-  const preflight = await httpFetch(`${base}/api/v1/ai/chat`, { method: 'OPTIONS' });
+  const preflight = await httpFetch(`${base}/api/v1/ai/chat`, { method: 'OPTIONS', headers: { Origin: 'http://localhost:8082' } });
   assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
+  assert.equal(preflight.headers.get('access-control-allow-origin'), 'http://localhost:8082');
+  const foreign = await httpFetch(`${base}/api/v1/ai/chat`, { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } });
+  assert.equal(foreign.headers.get('access-control-allow-origin'), null);
 });
 
 test('chat keeps at most 8 real, unique dishes', async () => {

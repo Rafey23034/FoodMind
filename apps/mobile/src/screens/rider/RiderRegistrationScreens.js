@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useDispatch } from 'react-redux';
 import RiderLayout from '../../components/rider/RiderLayout';
@@ -7,7 +7,8 @@ import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import AppText from '../../components/AppText';
 import { Chip, Notice, ui } from '../../components/customer/ui';
-import { approveRiderDemo, saveRiderDocument, saveRiderProfile, submitRiderApplication, riderApplicationProblem, RIDER_DOCUMENTS } from '../../redux/riderSlice';
+import { saveRiderDocument, saveRiderProfile, riderApplicationProblem, RIDER_DOCUMENTS } from '../../redux/riderSlice';
+import { simulateRiderApproval, submitRiderApplication, syncRiderData, updateAccountProfile } from '../../redux/apiThunks';
 import { chooseRiderDocument } from '../../utils/riderMedia';
 import { routes } from '../../navigation/routes';
 import Icon from '../../components/Icon';
@@ -58,15 +59,19 @@ export function RiderDocumentsScreen({ navigation }) {
     } catch (problem) { setError('Could not keep that file. Please choose it again.'); }
     finally { setBusy(''); }
   }
-  function submit() {
-    // The same rule the reducer applies, so the screen can say what is missing instead of moving on.
+  async function submit() {
+    // The same rule the thunk applies, so the screen can say what is missing instead of moving on.
     const problem = riderApplicationProblem(rider);
     if (problem) { setError(problem); return; }
-    dispatch(submitRiderApplication({ userKey: rider.userKey, at: new Date().toISOString() }));
-    navigation.replace(routes.RIDER_UNDER_REVIEW);
+    setBusy('submit'); setError('');
+    try {
+      const result = await dispatch(submitRiderApplication());
+      if (!result.ok) { setError(result.error); return; }
+      navigation.replace(routes.RIDER_UNDER_REVIEW);
+    } finally { setBusy(''); }
   }
   return <RiderLayout navigation={navigation} title="Verify your details" subtitle="2 of 2 · Upload your account files" error={error}
-    footer={<><AppButton title="Submit for Verification" onPress={submit} disabled={Boolean(busy)} /><AppText variant="caption" color={COLORS.textSecondary} style={ui.center}>Your files stay on this device in the preview.</AppText></>}>
+    footer={<><AppButton title={busy === 'submit' ? 'Submitting…' : 'Submit for Verification'} onPress={submit} disabled={Boolean(busy)} /><AppText variant="caption" color={COLORS.textSecondary} style={ui.center}>Your files stay on this device. Only demo document references are sent.</AppText></>}>
     <View style={styles.progress}><View style={[styles.fill, { width: '100%' }]} /></View>
     {onboardingDocuments.map(([kind, title, hint]) => <View key={kind} style={[ui.card, ui.row]}>
       <View style={[styles.fileIcon, rider.documents[kind] && styles.complete]}><AppText color={rider.documents[kind] ? COLORS.success : COLORS.primary}>{rider.documents[kind] ? '✓' : '↑'}</AppText></View>
@@ -75,7 +80,7 @@ export function RiderDocumentsScreen({ navigation }) {
         <AppText variant="small" color={COLORS.primary}>{busy === kind ? 'Opening…' : rider.documents[kind] ? 'Replace' : 'Upload'}</AppText>
       </Pressable>
     </View>)}
-    <Notice title="Verification in progress after review">Document selection is local; a rider approval service is not connected.</Notice>
+    <Notice title="Demo verification">Document selection is local and there is no real identity verification. Approval is simulated after you submit.</Notice>
   </RiderLayout>;
 }
 
@@ -83,18 +88,26 @@ export function RiderUnderReviewScreen({ navigation }) {
   const dispatch = useDispatch();
   const rider = useRider();
   const pending = rider.application.status === 'Under review';
-  function preview() {
-    dispatch(approveRiderDemo({ userKey: rider.userKey, at: new Date().toISOString() }));
-    navigation.reset({ index: 0, routes: [{ name: routes.RIDER_TABS, params: { screen: routes.RIDER_JOBS } }] });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { dispatch(syncRiderData()); }, [dispatch]);
+  // There is no admin console: this simulated approval only works on the emulator or an API started with ALLOW_DEMO_APPROVAL=1.
+  async function simulate() {
+    setBusy(true); setError('');
+    try {
+      const result = await dispatch(simulateRiderApproval());
+      if (!result.ok) { setError(result.error); return; }
+      navigation.reset({ index: 0, routes: [{ name: routes.RIDER_TABS, params: { screen: routes.RIDER_JOBS } }] });
+    } finally { setBusy(false); }
   }
-  return <RiderLayout navigation={navigation} title="Verification in progress" subtitle="Your details have been sent for review"
+  return <RiderLayout navigation={navigation} title="Verification in progress" subtitle="Your details have been sent for review" error={error}
     footer={<><AppButton title="View Application Details" variant="outline" onPress={() => navigation.navigate(routes.RIDER_DOCUMENTS)} />
-      <AppButton title={pending ? 'Preview approval · demo' : 'Open Delivery Requests'} variant="text" disabled={!rider.application.submittedAt} onPress={pending ? preview : () => navigation.reset({ index: 0, routes: [{ name: routes.RIDER_TABS }] })} /></>}>
+      <AppButton title={pending ? (busy ? 'Simulating approval…' : 'Simulate approval (demo only)') : 'Open Delivery Requests'} variant="text" disabled={busy || !rider.application.submittedAt} onPress={pending ? simulate : () => navigation.reset({ index: 0, routes: [{ name: routes.RIDER_TABS }] })} /></>}>
     <View style={styles.reviewHero}><View style={styles.clock}><Icon name={pending ? 'hourglass' : 'check'} size={28} color={pending ? COLORS.warning : COLORS.success} /></View><AppText variant="title">{pending ? 'Under review' : rider.application.status}</AppText><AppText variant="small" color={COLORS.textSecondary} style={ui.center}>We are reviewing your rider information. You will be able to accept delivery jobs after approval.</AppText></View>
     <View style={ui.card}><AppText variant="subheading">Your onboarding checklist</AppText>
       {[["Account created", true], ['Documents uploaded', Boolean(rider.application.submittedAt)], ['Rider approval', rider.application.status === 'Approved']].map(([label, complete]) => <View key={label} style={ui.between}><AppText variant="small" color={complete ? COLORS.success : COLORS.textSecondary}>{complete ? '✓' : '○'}  {label}</AppText><AppText variant="caption" color={complete ? COLORS.success : COLORS.warning}>{complete ? 'Complete' : 'Awaiting review'}</AppText></View>)}
     </View>
-    <Notice title="Preview only">No documents are sent to a verification service. The approval button is a local preview.</Notice>
+    <Notice title="Simulated approval">There is no real identity or document verification and no admin console. "Simulate approval" asks the API to approve this demo application; it only works on the emulator or an API started with ALLOW_DEMO_APPROVAL=1.</Notice>
   </RiderLayout>;
 }
 
@@ -104,9 +117,12 @@ export function RiderEditProfileScreen({ navigation }) {
   const [form, setForm] = useState(rider.profile);
   const [error, setError] = useState('');
   const field = key => value => setForm(previous => ({ ...previous, [key]: value }));
-  function save() {
+  async function save() {
     if (!form.fullName?.trim() || !form.phone?.trim() || !form.city?.trim()) { setError('Enter your name, mobile number and city.'); return; }
     if (!/^\+?[\d\s()-]{7,20}$/.test(form.phone.trim())) { setError('Enter a valid mobile number.'); return; }
+    // Name and phone are saved to the account on the server; city and vehicle stay in this rider profile on the device.
+    const result = await dispatch(updateAccountProfile({ name: form.fullName.trim(), phone: form.phone.trim() }));
+    if (!result.ok) { setError(result.error); return; }
     dispatch(saveRiderProfile({ userKey: rider.userKey, profile: { ...form, fullName: form.fullName.trim(), phone: form.phone.trim(), city: form.city.trim(), email: rider.profile.email } }));
     navigation.goBack();
   }

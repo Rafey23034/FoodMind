@@ -9,9 +9,9 @@ import AppButton from '../../components/AppButton';
 import Icon from '../../components/Icon';
 import StarIcon from '../../components/icons/StarIcon';
 import FoodThumbnail from '../../components/FoodThumbnail';
-import { restaurant, formatPrice, ratingLabel } from '../../data/catalog';
+import { formatPrice, ratingLabel } from '../../data/catalog';
 import { searchDishes } from '../../data/discovery';
-import { selectAvailableItems } from '../../redux/menuSlice';
+import { selectAvailableItems, selectCatalogRestaurants } from '../../redux/menuSlice';
 import { routes } from '../../navigation/routes';
 import { plural } from '../../utils/format';
 import { NoMatchContent } from './NoMatchScreen';
@@ -28,11 +28,13 @@ export default function SearchScreen({ navigation, route }) {
   }, [route?.params?.reset]);
 
   const menuItems = useSelector(selectAvailableItems);
+  const venues = useSelector(selectCatalogRestaurants);
   const term = query.trim().toLowerCase();
   const filteredData = [];
   if (activeTab === 'All' || activeTab === 'Restaurants') {
-    const description = `${restaurant.name} ${restaurant.cuisine}`.toLowerCase();
-    if (!term || description.includes(term)) filteredData.push({ ...restaurant, type: 'Restaurants' });
+    for (const venue of venues) {
+      if (!term || `${venue.name} ${venue.cuisine}`.toLowerCase().includes(term)) filteredData.push({ ...venue, type: 'Restaurants' });
+    }
   }
   if (activeTab !== 'Restaurants') {
     for (const dish of searchDishes(menuItems, term)) {
@@ -48,7 +50,7 @@ export default function SearchScreen({ navigation, route }) {
       <FoodThumbnail dishId={isRestaurant ? undefined : item.id} restaurantId={isRestaurant ? item.id : undefined} symbol={item.symbol} size={80} />
       <View style={styles.cardContent}>
         <AppText style={styles.bold}>{item.name}</AppText>
-        <AppText variant="small" color={COLORS.textSecondary}>{isRestaurant ? item.cuisine : `${restaurant.name} • ${item.category}`}</AppText>
+        <AppText variant="small" color={COLORS.textSecondary}>{isRestaurant ? item.cuisine : `${item.restaurant} • ${item.category}`}</AppText>
         <View style={styles.metaRow}>
           <View style={styles.ratingRow}><StarIcon /><AppText variant="small" style={styles.bold}>{isRestaurant ? item.rating : ratingLabel(item)}</AppText></View>
           <AppText color={COLORS.primary} style={styles.bold}>{isRestaurant ? item.time : formatPrice(item.price)}</AppText>

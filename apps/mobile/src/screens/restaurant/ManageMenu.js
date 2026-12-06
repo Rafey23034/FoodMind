@@ -8,9 +8,10 @@ import AppText from '../../components/AppText';
 import Header from '../../components/Header';
 import FoodThumbnail from '../../components/FoodThumbnail';
 import SearchBar from '../../components/SearchBar';
-import { EmptyState } from '../../components/customer/ui';
-import { selectMenuItems, selectMenuCategories, toggleMenuItem } from '../../redux/menuSlice';
-import { restaurant, formatPrice } from '../../data/catalog';
+import { EmptyState, Notice } from '../../components/customer/ui';
+import { selectMenuItems, selectMenuCategories } from '../../redux/menuSlice';
+import { setPartnerMenuItemAvailability } from '../../redux/apiThunks';
+import { formatPrice } from '../../data/catalog';
 import usePartner from '../../components/partner/usePartner';
 import { plural } from '../../utils/format';
 import { COLORS } from '../../theme/colors';
@@ -22,14 +23,14 @@ export default function ManageMenuScreen({ onAddItem, onEditItem }) {
   const { profile } = usePartner();
   const items = useSelector(selectMenuItems);
   const categories = useSelector(selectMenuCategories);
-  const unavailable = useSelector(state => state.menu.unavailable);
+  const [error, setError] = useState('');
   const [category, setCategory] = useState('All');
   const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
   const visible = items.filter(item => (category === 'All' || item.category === category) && (!term || item.name.toLowerCase().includes(term)));
 
   function renderItem({ item }) {
-    const available = !unavailable.includes(item.id);
+    const available = item.available !== false;
     return (
       <AppCard style={styles.card}>
         <FoodThumbnail dishId={item.id} symbol={item.symbol} size={80} />
@@ -44,7 +45,7 @@ export default function ManageMenuScreen({ onAddItem, onEditItem }) {
             </Pressable>
             <View style={styles.toggle}>
               <AppText variant="small" color={available ? COLORS.success : COLORS.textSecondary} style={styles.bold}>{available ? 'Available' : 'Hidden'}</AppText>
-              <Switch value={available} onValueChange={() => dispatch(toggleMenuItem(item.id))} accessibilityLabel={`${item.name} available`}
+              <Switch value={available} onValueChange={async value => { setError(''); const result = await dispatch(setPartnerMenuItemAvailability(item.id, value)); if (!result.ok) setError(result.error); }} accessibilityLabel={`${item.name} available`}
                 trackColor={{ false: COLORS.border, true: COLORS.success }} thumbColor={COLORS.white} />
             </View>
           </View>
@@ -56,7 +57,8 @@ export default function ManageMenuScreen({ onAddItem, onEditItem }) {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <Header title="Manage Menu" centerTitle />
-      <AppText variant="small" color={COLORS.textSecondary} style={styles.subtitle}>{profile.name || restaurant.name} · {plural(items.length, 'item')}</AppText>
+      <AppText variant="small" color={COLORS.textSecondary} style={styles.subtitle}>{profile.name || 'Your restaurant'} · {plural(items.length, 'item')}</AppText>
+      {error ? <Notice warning icon="warning" title="Could not update the menu">{error}</Notice> : null}
       <SearchBar placeholder="Search menu items..." value={query} onChangeText={setQuery} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryStrip} contentContainerStyle={styles.categories}>
         {['All', ...categories].map(value => (

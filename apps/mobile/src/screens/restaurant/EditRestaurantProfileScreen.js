@@ -8,6 +8,7 @@ import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import { Chip, ui } from '../../components/customer/ui';
 import { savePartnerProfile, savePartnerDocument } from '../../redux/partnerSlice';
+import { savePartnerStoreProfile } from '../../redux/apiThunks';
 import { choosePartnerPhotos } from '../../utils/partnerMedia';
 import { validateRestaurant } from '../../data/partnerOrders';
 import Icon from '../../components/Icon';
@@ -33,14 +34,20 @@ export default function EditRestaurantProfileScreen({ navigation, route, hasPart
     } catch (problem) { setError('Could not keep that image. Please choose another photo.'); }
     finally { setBusy(false); }
   }
-  function save() {
+  async function save() {
     const problem = validateRestaurant(form);
     if (problem || !form.openingHours.trim()) { setError(problem || 'Enter your opening hours.'); return; }
-    dispatch(savePartnerProfile({ userKey, profile: { ...form, name: form.name.trim(), description: form.description.trim(), address: form.address.trim(), phone: form.phone.trim(), openingHours: form.openingHours.trim() } }));
-    if (newMedia.logo) dispatch(savePartnerDocument({ userKey, kind: 'logo', document: newMedia.logo }));
-    navigation.goBack();
-  }
-  return <PartnerLayout navigation={navigation} title="Edit restaurant profile" hasTabs={hasPartnerTabs} error={error} footer={<AppButton title="Save changes" disabled={busy} onPress={save} />}>
+    const profile = { ...form, name: form.name.trim(), description: form.description.trim(), address: form.address.trim(), phone: form.phone.trim(), openingHours: form.openingHours.trim() };
+    setBusy(true); setError('');
+    try {
+      // Name, description, address, phone and cuisine are saved to the restaurant on the server; opening hours text and photos stay on this device.
+      const result = await dispatch(savePartnerStoreProfile(profile));
+      if (!result.ok) { setError(result.error); return; }
+      dispatch(savePartnerProfile({ userKey, profile }));
+      if (newMedia.logo) dispatch(savePartnerDocument({ userKey, kind: 'logo', document: newMedia.logo }));
+      navigation.goBack();
+    } finally { setBusy(false); }
+  }  return <PartnerLayout navigation={navigation} title="Edit restaurant profile" hasTabs={hasPartnerTabs} error={error} footer={<AppButton title="Save changes" disabled={busy} onPress={save} />}>
     <Pressable style={styles.cover} disabled={busy} onPress={() => setChoosing(!choosing)} accessibilityRole="button" accessibilityLabel="Change cover or logo">
       {form.coverUri ? <Image source={{ uri: form.coverUri }} style={styles.coverImage} /> : <Icon name="utensils" size={28} />}
       {form.logoUri ? <Image source={{ uri: form.logoUri }} style={styles.logo} /> : null}

@@ -1,40 +1,53 @@
 import { configureStore } from '@reduxjs/toolkit';
-import reducer, { loadCustomerData, saveReview, earnOrderPoints, redeemReward, selectPoints, selectCustomer, saveProfile } from '../src/redux/customerSlice';
+import reducer, { loadCustomerData, setVouchers, selectPoints, selectCustomer, selectRewards, selectMyReviews, setRewards, setFavourites, selectIsFavorite, saveProfile } from '../src/redux/customerSlice';
+import { resetUserData } from '../src/redux/authSlice';
 import cartReducer, { addItem, selectBill } from '../src/redux/cartSlice';
-import ordersReducer, { placeOrder, updateOrderStatus } from '../src/redux/ordersSlice';
+import ordersReducer, { mergeOrders } from '../src/redux/ordersSlice';
 import { makeCartItem, dishes, restaurant, pricing } from '../src/data/catalog';
 import { matchDishes } from '../src/data/discovery';
 import { orderBill, orderStatusLabel } from '../src/data/orderHelpers';
 
 function makeStore() {
-  return configureStore({ reducer: { customer: reducer, cart: cartReducer, orders: ordersReducer, auth: () => ({ user: { email: 'a@food.com' } }) } });
+  return configureStore({ reducer: { customer: reducer, cart: cartReducer, orders: ordersReducer, auth: (state = { user: { email: 'a@food.com' } }) => state } });
 }
-const review = { id: 'r1', orderId: 'FM1', dishName: 'Pasta', rating: 5, createdAt: '2026-10-25T00:00:00.000Z' };
-test('reviews award points once, edits preserve balance, and accounts remain isolated', () => {
+const apiOrder = (id, extra = {}) => ({ id, source: 'api', customerEmail: 'a@food.com', restaurant: 'Urban Bites', status: 'Delivered', dbStatus: 'delivered', items: [], createdAt: '2026-10-25T00:00:00.000Z', ...extra });
+test('rewards are estimated from the account\'s own orders with the server rule, until the API ledger answers', () => {
   const store = makeStore();
-  store.dispatch(saveReview({ userKey: 'a@food.com', review }));
-  store.dispatch(saveReview({ userKey: 'a@food.com', review: { ...review, rating: 4 } }));
-  store.dispatch(saveReview({ userKey: 'b@food.com', review }));
-  expect(selectPoints(store.getState())).toBe(20);
-  expect(selectCustomer(store.getState()).reviews).toHaveLength(1);
-  expect(selectCustomer(store.getState()).reviews[0].rating).toBe(4);
-  store.dispatch(saveProfile({ userKey: 'a@food.com', profile: { name: 'Updated name' } }));
-  expect(store.getState().customer.byUser['b@food.com'].profile).toEqual({});
+  store.dispatch(mergeOrders([
+    apiOrder('o1', { reviewed: true, review: { restaurantRating: 4, comment: 'Good', createdAt: '2026-10-26T00:00:00.000Z' } }),
+    apiOrder('o2'),
+    apiOrder('o3', { status: 'Preparing', dbStatus: 'preparing' }),
+    apiOrder('o4', { customerEmail: 'b@food.com' }),
+  ]));
+  expect(selectRewards(store.getState())).toMatchObject({ points: 60, estimated: true });
+  expect(selectPoints(store.getState())).toBe(60);
+  expect(selectMyReviews(store.getState())).toEqual([expect.objectContaining({ orderId: 'o1', rating: 4, comment: 'Good', restaurant: 'Urban Bites' })]);
+
+  store.dispatch(setRewards({ userKey: 'a@food.com', points: 140, history: [{ id: 'delivery_o1', points: 20, label: 'Completed order #o1' }] }));
+  expect(selectRewards(store.getState())).toMatchObject({ points: 140, estimated: false });
+  expect(selectPoints(store.getState())).toBe(140);
+  store.dispatch(saveProfile({ userKey: 'a@food.com', profile: { photo: 'x' } }));
+  expect(store.getState().customer.byUser['a@food.com'].rewards.points).toBe(140);
 });
-test('completion rewards are idempotent and insufficient points cannot be redeemed', () => {
+test('vouchers are a per-account server cache and the points balance is the server balance', () => {
   const store = makeStore();
-  const payload = { userKey: 'a@food.com', id: 'reward1', createdAt: review.createdAt };
-  store.dispatch(redeemReward(payload));
-  expect(selectCustomer(store.getState()).redemptions).toHaveLength(0);
-  for (let i = 0; i < 5; i++) store.dispatch(earnOrderPoints({ userKey: 'a@food.com', orderId: `FM${i}`, createdAt: review.createdAt }));
-  store.dispatch(earnOrderPoints({ userKey: 'a@food.com', orderId: 'FM1', createdAt: review.createdAt }));
-  expect(selectPoints(store.getState())).toBe(100);
-  store.dispatch(redeemReward(payload));
-  store.dispatch(redeemReward(payload));
-  expect(selectPoints(store.getState())).toBe(0);
-  expect(selectCustomer(store.getState()).redemptions).toHaveLength(1);
+  store.dispatch(setRewards({ userKey: 'a@food.com', points: 40, history: [{ id: 'redeem_v1', points: -100, label: 'Redeemed Rs. 100 voucher' }] }));
+  store.dispatch(setVouchers({ userKey: 'a@food.com', vouchers: [{ id: 'v1', value: 100, label: 'Rs. 100 voucher' }] }));
+  expect(selectPoints(store.getState())).toBe(40);
+  expect(selectCustomer(store.getState()).vouchers).toEqual([{ id: 'v1', value: 100, label: 'Rs. 100 voucher' }]);
+  store.dispatch(resetUserData());
+  expect(selectCustomer(store.getState()).vouchers).toEqual([]);
 });
-test('accounts saved with old community deliveries load without them', () => {
+test('favourites are matched per restaurant and cleared when the account changes', () => {
+  const store = makeStore();
+  store.dispatch(setFavourites({ userKey: 'a@food.com', restaurantIds: ['urban-bites'], dishes: [{ restaurantId: 'urban-bites', menuItemId: 'creamy-pasta' }] }));
+  expect(selectIsFavorite(store.getState(), 'creamy-pasta')).toBe(true);
+  expect(selectIsFavorite(store.getState(), 'creamy-pasta', 'spice-route')).toBe(false);
+  expect(selectIsFavorite(store.getState(), 'zinger-burger')).toBe(false);
+  store.dispatch(resetUserData());
+  expect(store.getState().customer.byUser).toEqual({});
+  expect(selectIsFavorite(store.getState(), 'creamy-pasta')).toBe(false);
+});test('accounts saved with old community deliveries load without them', () => {
   const store = makeStore();
   store.dispatch(loadCustomerData({ byUser: { 'a@food.com': { reviews: [], deliveries: [{ id: 'CD1' }] } } }));
   expect(selectCustomer(store.getState())).not.toHaveProperty('deliveries');
@@ -56,7 +69,5 @@ test('existing cart billing is preserved and order details reconcile to checkout
   expect(bill.cartTotal).toBe(bill.subtotal + restaurant.deliveryFee + pricing.platformFee);
   const order = { id: 'FM1', items: store.getState().cart.items, total: bill.cartTotal, deliveryFee: bill.deliveryFee, platformFee: bill.platformFee, status: 'Confirmed' };
   expect(orderBill(order).total).toBe(bill.cartTotal);
-  store.dispatch(placeOrder(order));
-  store.dispatch(updateOrderStatus({ id: 'FM1', status: 'Rejected', cancelledByCustomer: true }));
-  expect(orderStatusLabel(store.getState().orders.items[0])).toBe('Cancelled');
+  expect(orderStatusLabel({ ...order, status: 'Rejected', cancelledByCustomer: true })).toBe('Cancelled');
 });

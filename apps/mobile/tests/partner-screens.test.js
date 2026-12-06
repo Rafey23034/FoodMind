@@ -11,23 +11,36 @@ import ordersReducer from '../src/redux/ordersSlice';
 import addressesReducer from '../src/redux/addressesSlice';
 import menuReducer, { selectMenuItems, selectAvailableItems } from '../src/redux/menuSlice';
 import customerReducer from '../src/redux/customerSlice';
-import partnerReducer, { savePartnerProfile, loadPartnerExamples, transitionPartnerOrder, selectPartnerAccount, submitPartnerApplication, savePartnerDocument } from '../src/redux/partnerSlice';
+import partnerReducer, { savePartnerProfile, loadPartnerExamples, selectPartnerAccount, selectPartnerApplication, savePartnerDocument, setPartnerApplication } from '../src/redux/partnerSlice';
+import { transitionPartnerOrder } from '../src/redux/apiThunks';
+import { setPartnerMenu } from '../src/redux/menuSlice';
+import { dishes } from '../src/data/catalog';
 import { choosePartnerDocument, choosePartnerPhotos } from '../src/utils/partnerMedia';
 import { hydrateStore, startPersistence } from '../src/storage/persistence';
 import { routes } from '../src/navigation/routes';
 
+jest.mock('../src/services/api', () => {
+  class ApiError extends Error { constructor(message, status = 0, details, code) { super(message); this.status = status; this.code = code; } }
+  const fns = names => Object.fromEntries(names.map(name => [name, jest.fn()]));
+  return { API_ENABLED: true, API_ORIGIN: 'http://localhost:3001', ApiError, hasApiSession: jest.fn(() => true), getCachedIdToken: jest.fn(() => null), setTokenProvider: jest.fn(), orderMapSource: jest.fn(() => null),
+    api: { auth: fns(['me']), applications: fns(['submit', 'me', 'demoApprove']), partner: fns(['restaurant', 'orders', 'order', 'menu', 'accept', 'reject', 'ready', 'delay', 'availability', 'createMenuItem', 'updateMenuItem', 'setMenuItemAvailability', 'archiveMenuItem', 'updateRestaurant']) } };
+});
 jest.mock('../src/utils/partnerMedia', () => ({ choosePartnerDocument: jest.fn(), choosePartnerPhotos: jest.fn(), fileSize: () => '1 KB' }));
 const userKey = 'partner@food.com';
 const at = '2026-10-25T00:00:00.000Z';
 const profile = { name: 'Urban Bites', ownerName: 'Demo Owner', email: userKey, phone: '03001234567', address: 'Johar Town, Lahore', cuisines: ['Burgers'], description: 'Burgers and pasta', openingHours: '11:00 AM – 11:00 PM' };
 function setupStore() {
   const store = configureStore({ reducer: { auth: authReducer, cart: cartReducer, orders: ordersReducer, addresses: addressesReducer, menu: menuReducer, customer: customerReducer, partner: partnerReducer } });
-  store.dispatch(login({ name: 'Demo Owner', email: userKey, role: 'partner' }));
+  store.dispatch(login({ id: 'uid-p', name: 'Demo Owner', email: userKey, role: 'partner', approvalStatus: 'approved' }));
   store.dispatch(savePartnerProfile({ userKey, profile }));
   store.dispatch(loadPartnerExamples({ userKey, at }));
+  store.dispatch(setPartnerMenu({ userKey, restaurant: { id: 'urban-bites' }, items: dishes.map(dish => ({ ...dish, restaurantId: 'urban-bites', available: true })) }));
   return store;
 }
+const { api } = require('../src/services/api');
 beforeEach(() => {
+  jest.clearAllMocks();
+  jest.requireMock('../src/services/api').api.partner.order.mockResolvedValue({ order: null });
   choosePartnerDocument.mockImplementation(async kind => ({ uri: `file://${kind}.${kind === 'logo' ? 'png' : 'pdf'}`, name: kind, size: 1024 }));
   choosePartnerPhotos.mockImplementation(async ({ kind = 'photo' } = {}) => [{ uri: `file://${kind}.jpg`, name: `${kind}.jpg`, size: 1024 }]);
 });
@@ -44,6 +57,12 @@ async function press(tree, label) {
   const button = tree.root.findAll(element => typeof element.props.onPress === 'function')
     .find(element => element.findAll(text => text.props.children === label).length);
   if (!button) throw new Error(`Button not found: ${label}`);
+  await act(async () => button.props.onPress());
+}
+async function pressStarting(tree, prefix) {
+  const button = tree.root.findAll(element => typeof element.props.onPress === 'function')
+    .find(element => element.findAll(text => typeof text.props.children === 'string' && text.props.children.startsWith(prefix)).length);
+  if (!button) throw new Error('Button not found: ' + prefix);
   await act(async () => button.props.onPress());
 }
 async function pressLabel(tree, label) {
@@ -71,7 +90,7 @@ test.each(['PartnerNewOrderScreen', 'PartnerPreparingOrderScreen', 'PartnerOrder
 
 test('restaurant registration validates input and continues to documents', async () => {
   const store = setupStore();
-  store.dispatch(login({ name: 'New Owner', email: 'new@food.com', role: 'partner' }));
+  store.dispatch(login({ id: 'uid-new', name: 'New Owner', email: 'new@food.com', role: 'partner', approvalStatus: 'pending' }));
   const { tree, nav } = await mount('PartnerRegistrationScreen', store);
   await press(tree, 'Continue →'); expect(nav.navigate).not.toHaveBeenCalled();
   await input(tree, 'e.g. Urban Bites', 'New Restaurant');
@@ -83,27 +102,54 @@ test('restaurant registration validates input and continues to documents', async
   await close(tree);
 });
 
-test('document selection saves all required files before opening review status', async () => {
-  // A newly registered partner (the listed restaurant's owner is already approved).
+test('document selection saves all required files before submitting the application to the API', async () => {
+  // A newly registered partner: approvalStatus is pending until the application is approved.
   const store = setupStore();
-  store.dispatch(login({ name: 'New Owner', email: 'new@food.com', role: 'partner' }));
+  store.dispatch(login({ id: 'uid-new', name: 'New Owner', email: 'new@food.com', role: 'partner', approvalStatus: 'pending' }));
   store.dispatch(savePartnerProfile({ userKey: 'new@food.com', profile: { ...profile, email: 'new@food.com' } }));
+  api.applications.submit.mockResolvedValue({ application: { status: 'pending', submittedAt: at } });
   const { tree, nav } = await mount('PartnerDocumentsScreen', store);
-  await press(tree, 'Submit for approval →'); expect(nav.replace).not.toHaveBeenCalled();
+  await pressStarting(tree, 'Submit for approval'); expect(nav.replace).not.toHaveBeenCalled(); expect(api.applications.submit).not.toHaveBeenCalled();
   await pressLabel(tree, 'Upload Business license'); await pressLabel(tree, 'Upload Owner CNIC'); await pressLabel(tree, 'Upload Restaurant logo');
-  await press(tree, 'Submit for approval →');
-  expect(selectPartnerAccount(store.getState()).application.status).toBe('Pending approval');
+  await pressStarting(tree, 'Submit for approval');
+  expect(api.applications.submit).toHaveBeenCalledWith(expect.objectContaining({ restaurantName: 'Urban Bites', documents: expect.any(Array) }));
+  expect(JSON.stringify(api.applications.submit.mock.calls[0][0])).not.toMatch(/file:\/\//);
+  expect(selectPartnerApplication(store.getState()).status).toBe('Pending approval');
   expect(nav.replace).toHaveBeenCalledWith(routes.PARTNER_UNDER_REVIEW);
   await close(tree);
 });
 
-test('the review screen explicitly previews approval and resets to dashboard', async () => {
+test('a failed application shows the API message, offers a sample location, and does not leave onboarding', async () => {
   const store = setupStore();
-  for (const kind of ['license', 'cnic', 'logo']) store.dispatch(savePartnerDocument({ userKey, kind, document: { uri: `file://${kind}` } }));
-  store.dispatch(submitPartnerApplication({ userKey, at }));
+  store.dispatch(login({ id: 'uid-new', name: 'New Owner', email: 'new@food.com', role: 'partner', approvalStatus: 'pending' }));
+  store.dispatch(savePartnerProfile({ userKey: 'new@food.com', profile: { ...profile, email: 'new@food.com' } }));
+  const { ApiError } = require('../src/services/api');
+  api.applications.submit.mockRejectedValueOnce(new ApiError('Address search is not set up on this server (no Mapbox token).', 400, undefined, 'LOCATION_REQUIRED'));
+  const { tree, nav } = await mount('PartnerDocumentsScreen', store);
+  await pressLabel(tree, 'Upload Business license'); await pressLabel(tree, 'Upload Owner CNIC'); await pressLabel(tree, 'Upload Restaurant logo');
+  await pressStarting(tree, 'Submit for approval');
+  expect(JSON.stringify(tree.toJSON())).toContain('no Mapbox token');
+  expect(nav.replace).not.toHaveBeenCalled();
+  await press(tree, 'Use a sample location (fictional point in Lahore)');
+  expect(store.getState().partner.byUser['new@food.com'].profile.location).toEqual({ lat: 31.4697, lng: 74.2728 });
+  await close(tree);
+});
+
+test('the review screen simulates approval through the API, then resets to the dashboard; a refusal stays on the screen', async () => {
+  const store = setupStore();
+  store.dispatch(login({ id: 'uid-new', name: 'New Owner', email: 'new@food.com', role: 'partner', approvalStatus: 'pending' }));
+  store.dispatch(setPartnerApplication({ userKey: 'new@food.com', application: { status: 'pending', submittedAt: at } }));
+  const { ApiError } = require('../src/services/api');
+  api.applications.demoApprove.mockRejectedValueOnce(new ApiError('Route not found.', 404));
   const { tree, nav } = await mount('PartnerUnderReviewScreen', store);
-  await press(tree, 'Preview approved dashboard (demo)');
-  expect(selectPartnerAccount(store.getState()).application.demoApproval).toBe(true);
+  await press(tree, 'Simulate approval (demo only)');
+  expect(JSON.stringify(tree.toJSON())).toContain('Route not found.');
+  expect(nav.reset).not.toHaveBeenCalled();
+  const approved = { id: 'uid-new', name: 'New Owner', email: 'new@food.com', role: 'partner', approvalStatus: 'approved' };
+  api.applications.demoApprove.mockResolvedValueOnce({ demo: true, message: 'Simulated.', application: { status: 'approved', simulated: true }, user: approved });
+  api.auth.me.mockResolvedValue({ user: approved });
+  await press(tree, 'Simulate approval (demo only)');
+  expect(store.getState().auth.user.approvalStatus).toBe('approved');
   expect(nav.reset).toHaveBeenCalledWith({ index: 0, routes: [{ name: routes.PARTNER_TABS, params: { screen: routes.DASHBOARD } }] });
   await close(tree);
 });
@@ -135,44 +181,62 @@ test('preparing an order connects ready-for-pickup to the status workflow', asyn
 test('status quick actions delay the pickup and mark the order on the way', async () => {
   const store = setupStore(); store.dispatch(transitionPartnerOrder({ id: 'DEMO-1033', stage: 'ready' }));
   const { tree } = await mount('PartnerOrderStatusScreen', store, { orderId: 'DEMO-1033' });
-  await press(tree, 'Delay 5 min'); await press(tree, 'Mark Picked Up');
+  await press(tree, 'Delay 5 min'); await press(tree, 'Mark Picked Up (sample order)');
   expect(selectPartnerAccount(store.getState()).demoOrders[1]).toMatchObject({ status: 'On the way', delayMinutes: 5 });
   await close(tree);
 });
 
-test('editing the store profile saves text and chosen cover photo', async () => {
+test('editing the store profile saves the restaurant on the server and keeps the chosen cover photo on this device', async () => {
+  api.partner.updateRestaurant.mockImplementation(async body => ({ restaurant: { id: 'urban-bites', ...body } }));
   const { tree, store, nav } = await mount('EditRestaurantProfileScreen');
   await input(tree, 'Your restaurant name', 'Urban Bites Kitchen');
   await pressLabel(tree, 'Change cover or logo'); await press(tree, 'Change cover');
   await press(tree, 'Save changes');
+  expect(api.partner.updateRestaurant).toHaveBeenCalledWith(expect.objectContaining({ name: 'Urban Bites Kitchen', address: 'Johar Town, Lahore' }));
   expect(selectPartnerAccount(store.getState()).profile).toMatchObject({ name: 'Urban Bites Kitchen', coverUri: 'file://cover.jpg' });
   expect(nav.goBack).toHaveBeenCalled(); await close(tree);
 });
 
-test('menu photo and availability edits reach customer menu selectors', async () => {
-  const { tree, store } = await mount('MenuItemEditorScreen', setupStore(), { itemId: 'creamy-pasta' });
-  await pressLabel(tree, 'Change dish photo');
+test('menu edits are saved with /partner/menu and show up only from the server answer', async () => {
+  api.partner.updateMenuItem.mockImplementation(async (id, body) => ({ item: { ...dishes.find(dish => dish.id === id), id, restaurantId: 'urban-bites', ...body, isAvailable: body.available !== false } }));
+  const { tree, store, nav } = await mount('MenuItemEditorScreen', setupStore(), { itemId: 'creamy-pasta' });
   const availability = tree.root.findAll(element => element.props.accessibilityLabel === 'Available' && typeof element.props.onValueChange === 'function')[0];
   await act(async () => availability.props.onValueChange(false));
   await press(tree, 'Save Changes');
-  expect(selectMenuItems(store.getState()).find(item => item.id === 'creamy-pasta').photoUri).toBe('file://dish.jpg');
+  expect(api.partner.updateMenuItem).toHaveBeenCalledWith('creamy-pasta', expect.objectContaining({ available: false, name: 'Creamy Chicken Pasta' }));
   expect(selectAvailableItems(store.getState()).some(item => item.id === 'creamy-pasta')).toBe(false);
+  expect(nav.goBack).toHaveBeenCalled();
   await close(tree);
 });
 
-test('menu deletion uses confirmation and preserves the other items', async () => {
+test('a refused menu save shows the API message and keeps the form open', async () => {
+  const { ApiError } = require('../src/services/api');
+  api.partner.updateMenuItem.mockRejectedValue(new ApiError('Price must be a whole number of rupees above zero.', 400, undefined, 'INVALID_MENU_ITEM'));
+  const { tree, nav } = await mount('MenuItemEditorScreen', setupStore(), { itemId: 'creamy-pasta' });
+  await press(tree, 'Save Changes');
+  expect(JSON.stringify(tree.toJSON())).toContain('Price must be a whole number of rupees above zero.');
+  expect(nav.goBack).not.toHaveBeenCalled();
+  await close(tree);
+});
+
+test('menu deletion uses confirmation and archives the item on the server', async () => {
+  api.partner.archiveMenuItem.mockResolvedValue({ item: {} });
   const { tree, store, nav } = await mount('MenuItemEditorScreen', setupStore(), { itemId: 'classic-smash' });
   const count = selectMenuItems(store.getState()).length;
   const alert = jest.spyOn(Alert, 'alert').mockImplementation((title, message, buttons) => buttons.find(button => button.style === 'destructive').onPress());
   await pressLabel(tree, 'Delete menu item');
   expect(alert).toHaveBeenCalledWith('Delete Classic Smash Burger?', expect.any(String), expect.any(Array));
   alert.mockRestore();
+  expect(api.partner.archiveMenuItem).toHaveBeenCalledWith('classic-smash');
   expect(selectMenuItems(store.getState())).toHaveLength(count - 1);
   expect(selectMenuItems(store.getState()).some(item => item.id === 'classic-smash')).toBe(false);
   expect(nav.goBack).toHaveBeenCalled(); await close(tree);
 });
 
 test('partner persistence hydrates before writing and keeps its own storage key', async () => {
+  const { configureCoreRedux } = require('@foodmind/core');
+  const signedIn = { id: 'uid-p', name: 'Demo Owner', email: userKey, role: 'partner', approvalStatus: 'approved' };
+  configureCoreRedux({ authService: { restore: async () => ({ status: 'signed-in', user: signedIn }), onAuthChange: () => () => {} } });
   const store = setupStore();
   const key = 'foodmind_partner_features_v1';
   await AsyncStorage.setItem(key, JSON.stringify({ byUser: { [userKey]: { profile: { name: 'Saved Partner' }, documents: {}, photos: [], demoOrders: [], application: {}, online: false } } }));
@@ -185,12 +249,15 @@ test('partner persistence hydrates before writing and keeps its own storage key'
   expect(saved.byUser[userKey].profile).toMatchObject({ name: 'Saved Partner', phone: '03009999999' });
 });
 
-test('an approved store saving documents is not sent back to review', async () => {
+test('an approved store saving documents updates the restaurant and is not sent back to review', async () => {
+  api.partner.updateRestaurant.mockImplementation(async body => ({ restaurant: { id: 'urban-bites', ...body } }));
   const store = setupStore();
   for (const kind of ['license', 'cnic', 'logo']) store.dispatch(savePartnerDocument({ userKey, kind, document: { uri: `file://${kind}` } }));
   const { tree, nav } = await mount('PartnerDocumentsScreen', store);
   await press(tree, 'Save changes');
-  expect(selectPartnerAccount(store.getState()).application.status).toBeUndefined();
+  expect(api.applications.submit).not.toHaveBeenCalled();
+  expect(api.partner.updateRestaurant).toHaveBeenCalled();
+  expect(selectPartnerApplication(store.getState()).status).toBe('Approved');
   expect(nav.replace).not.toHaveBeenCalled();
   expect(nav.navigate).toHaveBeenCalledWith(routes.PARTNER_TABS, { screen: routes.PARTNER_STORE, params: undefined }, { pop: true });
   await close(tree);
@@ -217,13 +284,15 @@ test('picked-up orders leave the live queue and revenue excludes sample orders',
 });
 
 test('a typed category reuses an existing one regardless of letter case', async () => {
+  api.partner.createMenuItem.mockImplementation(async body => ({ item: { id: 'tower-burger', restaurantId: 'urban-bites', ...body, isAvailable: true } }));
   const { tree, store } = await mount('MenuItemEditorScreen', setupStore());
   await input(tree, 'e.g. Cheese Burger', 'Tower Burger');
   await input(tree, 'e.g. Desserts', 'burgers');
   await input(tree, 'e.g. 850', '990');
   await press(tree, 'Add Item');
+  expect(api.partner.createMenuItem).toHaveBeenCalledWith(expect.objectContaining({ name: 'Tower Burger', category: 'Burgers', price: 990 }));
   const added = selectMenuItems(store.getState()).find(item => item.name === 'Tower Burger');
-  expect(added).toMatchObject({ category: 'Burgers', price: 990, rating: 0 });
+  expect(added).toMatchObject({ category: 'Burgers', price: 990 });
   expect(new Set(selectMenuItems(store.getState()).map(item => item.category)).size).toBe(5);
   await close(tree);
 });

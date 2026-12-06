@@ -9,7 +9,7 @@ import AppInput from '../../components/AppInput';
 import AppButton from '../../components/AppButton';
 import { Notice, ui } from '../../components/customer/ui';
 import { customerKey, saveProfile, selectCustomer } from '../../redux/customerSlice';
-import { updateUser } from '../../redux/authSlice';
+import { updateAccountProfile } from '../../redux/apiThunks';
 import Icon from '../../components/Icon';
 import { initials as toInitials } from '../../utils/format';
 import { COLORS } from '../../theme/colors';
@@ -18,12 +18,13 @@ export default function EditProfileScreen({ navigation }) {
   const dispatch = useDispatch();
   const user = useSelector(state => state.auth.user);
   const { profile } = useSelector(selectCustomer);
-  const [name, setName] = useState(profile.name || user?.name || '');
-  const [phone, setPhone] = useState(profile.phone || '');
+  const [name, setName] = useState(user?.name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
   const [location, setLocation] = useState(profile.location || '');
   const [photo, setPhoto] = useState(profile.photo || null);
   const [message, setMessage] = useState('');
   const [picking, setPicking] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [passwordInfo, setPasswordInfo] = useState(false);
   async function pickPhoto() {
     setPicking(true);
@@ -42,30 +43,35 @@ export default function EditProfileScreen({ navigation }) {
       setMessage('Could not open that photo. Please choose another image.');
     } finally { setPicking(false); }
   }
-  function save() {
+  async function save() {
+    if (saving) return;
     if (!name.trim()) { setMessage('Please enter your full name.'); return; }
     if (phone && !/^\+?[\d\s()-]{7,20}$/.test(phone)) { setMessage('Enter a valid phone number or leave it empty.'); return; }
-    const next = { name: name.trim(), phone: phone.trim(), location: location.trim(), photo };
-    dispatch(saveProfile({ userKey: customerKey(user), profile: next }));
-    dispatch(updateUser(next));
-    navigation.goBack();
+    setSaving(true);
+    try {
+      // Name and phone belong to the account on the server; the photo and location stay on this device.
+      const result = await dispatch(updateAccountProfile({ name: name.trim(), phone: phone.trim() }));
+      if (!result.ok) { setMessage(result.error); return; }
+      dispatch(saveProfile({ userKey: customerKey(user), profile: { location: location.trim(), photo } }));
+      navigation.goBack();
+    } finally { setSaving(false); }
   }
   const initials = toInitials(name);
-  return <ScreenLayout navigation={navigation} title="Edit Profile" error={message} footer={<AppButton title="Save Changes" onPress={save} disabled={picking} />}>
+  return <ScreenLayout navigation={navigation} title="Edit Profile" error={message} footer={<AppButton title={saving ? 'Saving…' : 'Save Changes'} onPress={save} disabled={picking || saving} />}>
     <Pressable style={styles.identity} onPress={pickPhoto} disabled={picking} accessibilityRole="button" accessibilityLabel="Change profile photo">
       <View style={styles.avatar}>{photo ? <Image source={{ uri: photo }} style={styles.photo} /> : <AppText variant="title" color={COLORS.primary}>{initials}</AppText>}<View style={styles.badge}><Icon name="edit" size={12} color={COLORS.white} /></View></View>
       <AppText variant="small" color={COLORS.primary} style={ui.bold}>{picking ? 'Opening photos...' : 'Change photo'}</AppText>
     </Pressable>
     <AppInput label="FULL NAME" value={name} onValueChange={setName} autoCapitalize="words" placeholder="Enter your name" />
     <AppInput label="EMAIL ADDRESS" value={user?.email || ''} editable={false} />
-    <AppText variant="caption" color={COLORS.textSecondary}>Your sign-in email identifies this local account.</AppText>
+    <AppText variant="caption" color={COLORS.textSecondary}>Your sign-in email identifies your FoodMind account.</AppText>
     <AppInput label="PHONE NUMBER" value={phone} onValueChange={setPhone} keyboardType="phone-pad" placeholder="03XX XXXXXXX" />
     <AppInput label="CURRENT LOCATION" value={location} onValueChange={setLocation} placeholder="e.g. Johar Town, Lahore" />
     <Pressable style={[ui.card, ui.between]} onPress={() => setPasswordInfo(!passwordInfo)} accessibilityRole="button">
       <View style={ui.row}><Icon name="lock" size={15} /><AppText style={ui.bold}>Change password</AppText></View><AppText color={COLORS.textSecondary}>›</AppText>
     </Pressable>
     {passwordInfo ? <Notice icon="lock" title="Account security">Password changes will be available when account management is connected.</Notice> : null}
-    <Notice title="Your FoodMind profile">Your name, photo, phone, and location are saved on this device.</Notice>
+    <Notice title="Your FoodMind profile">Your name and phone are saved to your FoodMind account. Your photo and location stay on this device.</Notice>
   </ScreenLayout>;
 }
 const styles = StyleSheet.create({

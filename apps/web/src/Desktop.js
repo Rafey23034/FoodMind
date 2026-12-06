@@ -4,10 +4,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AppStorage from '@foodmind/mobile/src/storage/AppStorage';
 import { store } from '@foodmind/mobile/src/redux/store';
 import { registerWithPassword, signInWithPassword } from '@foodmind/mobile/src/redux/session';
-import { syncPartnerData } from '@foodmind/mobile/src/redux/apiThunks';
 import { api } from '@foodmind/mobile/src/services/api';
-import { apiOrderToLocal } from '@foodmind/mobile/src/redux/apiOrderMap';
-import { mergeOrders } from '@foodmind/mobile/src/redux/ordersSlice';
+import { apiOrderToLocal, mergeOrders } from '@foodmind/core';
 import { routes as r } from '@foodmind/mobile/src/navigation/routes';
 import useRider from '@foodmind/mobile/src/components/rider/useRider';
 import usePartner from '@foodmind/mobile/src/components/partner/usePartner';
@@ -23,7 +21,7 @@ import { Landing, Welcome } from './PublicPages';
 import './desktop.css';
 
 const homeFor = { customer: '/home', partner: '/partner', rider: '/rider/jobs' };
-const tokens = user => Boolean(user?.accessToken || user?.refreshToken);
+const hasApi = user => Boolean(user?.id);
 const canOpen = (page, user) => page && (page.preview ? user.role === 'partner' : page.role === user.role);
 const returnPath = search => {
   const path = new URLSearchParams(search).get('next');
@@ -41,29 +39,14 @@ class PageBoundary extends React.Component {
 }
 
 function RiderLive({ user, children }) {
-  const live = useRiderRealtime(tokens(user));
+  const live = useRiderRealtime(hasApi(user));
   return <RiderLiveContext.Provider value={live}>{children}</RiderLiveContext.Provider>;
-}
-
-function Sync({ user }) {
-  const dispatch = useDispatch();
-  useEffect(() => {
-    if (!tokens(user) || !['partner', 'customer'].includes(user.role)) return undefined;
-    let active = true;
-    const refresh = () => user.role === 'partner' ? dispatch(syncPartnerData()) : api.orders.list().then(({ orders }) => {
-      if (active) dispatch(mergeOrders(orders.map(apiOrderToLocal)));
-    }).catch(() => {});
-    refresh();
-    const timer = setInterval(refresh, 10000);
-    return () => { active = false; clearInterval(timer); };
-  }, [dispatch, user?.email, user?.role, Boolean(tokens(user))]);
-  return null;
 }
 
 function ResourcePage({ page, user, children }) {
   const dispatch = useDispatch();
   const id = page.params.orderId;
-  const remote = Boolean(id && /^\d+$/.test(id) && tokens(user) && !page.preview);
+  const remote = Boolean(id && hasApi(user) && !page.preview);
   const key = `${user.email}:${id}`;
   const [loaded, setLoaded] = useState(null);
   useEffect(() => {
@@ -74,7 +57,7 @@ function ResourcePage({ page, user, children }) {
       .catch(error => { if (active) setLoaded({ key, error: error.status === 403 || error.status === 404 ? 'Order not found' : 'Could not load this order' }); });
     return () => { active = false; };
   }, [key, remote, dispatch, user.role, id]);
-  if (id && /^\d+$/.test(id) && !remote) return <Recovery title="Order not available in preview" home={homeFor[user.role]} />;
+  if (id && !remote) return <Recovery title="Order not available in preview" home={homeFor[user.role]} />;
   if (remote && loaded?.key !== key) return <div className="fw-skeleton" role="status">Loading order…</div>;
   if (remote && loaded.error) return <Recovery title={loaded.error} home={homeFor[user.role]} />;
   return children;
@@ -134,7 +117,6 @@ function PageRouter() {
   if (redirect) return <div className="fw-skeleton" role="status">Loading FoodMind…</div>;
   if (!user) return <PageBoundary key={path}>{page?.name === r.SPLASH ? <Landing /> : page?.role === 'public' ? <Welcome {...props} /> : <Recovery title="Page not found" />}</PageBoundary>;
   const content = <>
-    <Sync user={user} />
     <Shell user={user} page={page}>
       <PageBoundary key={`${user.email}:${path}`} home={roleHome}>
         {Screen ? <ResourcePage page={page} user={user}><CustomerPreviewContext.Provider value={Boolean(page.preview)}>

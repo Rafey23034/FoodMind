@@ -2,12 +2,9 @@ if (require.main === module) {
   const http = require('http');
   const app = require('./src/app');
   const config = require('./src/config');
-  const db = require('./src/db');
-  const { attachRealtime } = require('./src/realtime');
   const { startOfferWorker, stopOfferWorker } = require('./src/services/dispatch');
 
   const server = http.createServer(app);
-  attachRealtime(server);
   startOfferWorker();
 
   server.listen(config.port, () => {
@@ -17,10 +14,7 @@ if (require.main === module) {
   async function shutdown(signal) {
     console.log(`\n${signal} received. Shutting down.`);
     stopOfferWorker();
-    server.close(async () => {
-      await db.pool.end();
-      process.exit(0);
-    });
+    server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 5000).unref();
   }
 

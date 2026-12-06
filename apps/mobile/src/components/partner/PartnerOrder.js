@@ -7,12 +7,15 @@ import AppText from '../AppText';
 import FoodThumbnail from '../FoodThumbnail';
 import { BillRow, ui } from '../customer/ui';
 import { selectPartnerOrders } from '../../redux/partnerSlice';
+import { useLiveOrderResource } from '../../hooks/useLiveOrderResource';
 import { partnerStage, PARTNER_STAGE_LABELS, PARTNER_STAGES } from '../../data/partnerOrders';
 import { formatPrice } from '../../data/catalog';
 import { COLORS } from '../../theme/colors';
 
 export function usePartnerOrder(id) {
-  return useSelector(state => selectPartnerOrders(state).find(order => order.id === id));
+  const order = useSelector(state => selectPartnerOrders(state).find(order => order.id === id));
+  useLiveOrderResource(order?.isDemo ? null : id);
+  return order;
 }
 export function PartnerOrderProgress({ order, accepted = false }) {
   const stage = partnerStage(order);
@@ -39,7 +42,7 @@ export function PartnerOrderSummary({ order, workflow = true }) {
       <View style={ui.flex}><AppText variant="small" style={ui.bold}>{item.quantity} × {item.name}</AppText><AppText variant="caption" color={COLORS.textSecondary}>{item.option || item.subtitle || 'Regular'}</AppText></View>
     </View>)}<View style={ui.line} /><BillRow label="Order total" value={formatPrice(order.total)} bold />
       {order.pickupCode && ['preparing', 'ready'].includes(partnerStage(order)) ? <BillRow label="Rider pickup code" value={order.pickupCode} bold /> : null}</View>
-    {order.notes ? <View style={[ui.card, ui.row]}><Icon name="note" size={15} /><AppText variant="small" style={ui.flex}>{order.notes}</AppText></View> : null}
+    {(order.customerNote || order.notes) ? <View style={[ui.card, ui.row]}><Icon name="note" size={15} /><AppText variant="small" style={ui.flex}>{order.customerNote || order.notes}</AppText></View> : null}
   </>;
 }
 export function OrderStageBadge({ order }) {

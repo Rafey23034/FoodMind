@@ -1,15 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import ScreenFrame from '../../components/ScreenFrame';
 import AppButton from '../../components/AppButton';
 import AppText from '../../components/AppText';
 import { BillRow, Notice, ui } from '../../components/customer/ui';
-import { selectBill, selectCartLines } from '../../redux/cartSlice';
+import { selectCartKey, selectCartLines, selectCheckoutTotals, selectQuote } from '../../redux/cartSlice';
+import { refreshQuote, syncVouchers } from '../../redux/apiThunks';
+import { setVoucher, selectVoucherId } from '../../redux/cartSlice';
+import { selectVouchers } from '../../redux/customerSlice';
+import { selectCatalogRestaurant } from '../../redux/menuSlice';
 import { selectDeliveryAddress } from '../../redux/addressesSlice';
 import { selectRestaurantOnline } from '../../redux/partnerSlice';
 import { checkout } from '../../redux/orderThunks';
-import { restaurant, formatPrice } from '../../data/catalog';
+import { formatPrice } from '../../data/catalog';
 import { routes } from '../../navigation/routes';
 import { plural } from '../../utils/format';
 import { COLORS } from '../../theme/colors';
@@ -21,10 +25,19 @@ export default function CheckoutScreen({ navigation }) {
   const lines = useSelector(selectCartLines);
   const address = useSelector(selectDeliveryAddress);
   const online = useSelector(selectRestaurantOnline);
-  const { subtotal, deliveryFee, platformFee, cartTotal } = useSelector(selectBill);
+  const venue = useSelector(selectCatalogRestaurant);
+  // The server prices the order: until its quote arrives these are an estimate from the menu on this device.
+  const { subtotal, deliveryFee, platformFee, discount, cartTotal, estimated } = useSelector(selectCheckoutTotals);
+  const vouchers = useSelector(selectVouchers);
+  const voucherId = useSelector(selectVoucherId);
+  const quote = useSelector(selectQuote);
+  const cartKey = useSelector(selectCartKey);
   const [error, setError] = useState('');
   const [placing, setPlacing] = useState(false);
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
+
+  useEffect(() => { dispatch(refreshQuote()); }, [dispatch, cartKey]);
+  useEffect(() => { dispatch(syncVouchers()); }, [dispatch]);
 
   async function handlePlaceOrder() {
     if (placing) return;
@@ -41,8 +54,9 @@ export default function CheckoutScreen({ navigation }) {
 
   return (
     <ScreenFrame navigation={navigation} title="Checkout" error={error}
-      footer={<AppButton title={placing ? 'Placing order…' : `Place Order  |  ${formatPrice(cartTotal)}`} onPress={handlePlaceOrder} disabled={placing || lines.length === 0 || !online} />}>
-      {!online ? <Notice warning icon="clock" title={`${restaurant.name} is not accepting orders right now`}>Please try again when the restaurant is back online.</Notice> : null}
+      footer={<AppButton title={placing ? 'Placing order…' : `Place Order  |  ${estimated ? '~' : ''}${formatPrice(cartTotal)}`} onPress={handlePlaceOrder} disabled={placing || lines.length === 0 || !online} />}>
+      {!online ? <Notice warning icon="clock" title={`${venue?.name} is not accepting orders right now`}>Please try again when the restaurant is back online.</Notice> : null}
+      {quote?.status === 'error' ? <Notice warning icon="warning" title="We could not confirm your total">{quote.error}</Notice> : null}
       <View style={ui.card}>
         <View style={ui.between}>
           <View style={ui.flex}>
@@ -58,9 +72,20 @@ export default function CheckoutScreen({ navigation }) {
       </View>
       <View style={ui.card}>
         <AppText variant="subheading">Delivery</AppText>
-        <AppText>{restaurant.time} estimated</AppText>
-        <AppText variant="small" color={COLORS.textSecondary}>Standard delivery from {restaurant.name}</AppText>
+        <AppText>{venue?.time} typical preparation time</AppText>
+        <AppText variant="small" color={COLORS.textSecondary}>Standard delivery from {venue?.name}</AppText>
       </View>
+      {vouchers.length ? <View style={ui.card}>
+        <AppText variant="subheading">Voucher</AppText>
+        {vouchers.map(voucher => {
+          const applied = voucher.id === voucherId;
+          return <Pressable key={voucher.id} onPress={() => dispatch(setVoucher(applied ? null : voucher.id))} accessibilityRole="button" accessibilityState={{ selected: applied }}
+            accessibilityLabel={`${applied ? 'Remove' : 'Apply'} ${voucher.label}`} style={ui.between}>
+            <AppText>{voucher.label}</AppText>
+            <AppText color={COLORS.primary} style={ui.bold}>{applied ? 'Remove' : 'Apply'}</AppText>
+          </Pressable>;
+        })}
+      </View> : null}
       <View style={ui.card}>
         <AppText variant="subheading">Payment</AppText>
         <AppText>Cash on Delivery</AppText>
@@ -73,8 +98,10 @@ export default function CheckoutScreen({ navigation }) {
         <BillRow label="Subtotal" value={formatPrice(subtotal)} />
         <BillRow label="Delivery fee" value={formatPrice(deliveryFee)} />
         <BillRow label="Platform fee" value={formatPrice(platformFee)} />
+        {discount > 0 ? <BillRow label="Voucher" value={`- ${formatPrice(discount)}`} /> : null}
         <View style={ui.line} />
-        <BillRow label="Total" value={formatPrice(cartTotal)} bold />
+        <BillRow label={estimated ? 'Estimated total' : 'Total'} value={formatPrice(cartTotal)} bold />
+        {estimated ? <AppText variant="caption" color={COLORS.textSecondary}>{quote?.status === 'loading' ? 'Confirming the total with the restaurant…' : 'Estimate only. The confirmed total comes from the server when you place the order.'}</AppText> : null}
       </View>
     </ScreenFrame>
   );

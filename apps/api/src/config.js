@@ -3,8 +3,18 @@ const number = (value, fallback) => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+const DEFAULT_CORS_ORIGINS = [8081, 8082, 19006].flatMap(port => [`http://localhost:${port}`, `http://127.0.0.1:${port}`]);
+
+const list = (value, fallback) => {
+  const items = String(value || '').split(',').map(item => item.trim()).filter(Boolean);
+  return items.length ? items : fallback;
+};
+
 module.exports = {
   port: number(process.env.PORT, 3001),
+  cors: {
+    origins: list(process.env.CORS_ORIGINS, DEFAULT_CORS_ORIGINS),
+  },
   db: {
     host: process.env.DB_HOST || '127.0.0.1',
     port: number(process.env.DB_PORT, 3306),
@@ -12,15 +22,11 @@ module.exports = {
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'foodmind',
   },
-  jwt: {
-    accessSecret: process.env.JWT_ACCESS_SECRET || 'foodmind-dev-access-secret',
-    refreshSecret: process.env.JWT_REFRESH_SECRET || 'foodmind-dev-refresh-secret',
-    accessTtl: '15m',
-    refreshTtl: '30d',
-  },
   mapbox: {
     accessToken: process.env.MAPBOX_ACCESS_TOKEN || '',
     language: process.env.MAPBOX_LANGUAGE || 'en',
+    // Permanent geocoding (results may be stored) is a separately entitled Mapbox product; a standard token gets 429.
+    permanentGeocoding: process.env.MAPBOX_PERMANENT_GEOCODING === '1',
     country: process.env.MAPBOX_COUNTRY || 'pk',
     defaultLat: number(process.env.DEFAULT_GEO_LAT, 31.5204),
     defaultLng: number(process.env.DEFAULT_GEO_LNG, 74.3587),

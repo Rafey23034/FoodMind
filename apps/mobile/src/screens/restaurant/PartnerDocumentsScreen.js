@@ -6,7 +6,8 @@ import usePartner from '../../components/partner/usePartner';
 import AppText from '../../components/AppText';
 import AppButton from '../../components/AppButton';
 import { Notice, ui } from '../../components/customer/ui';
-import { savePartnerDocument, addPartnerPhotos, removePartnerPhoto, submitPartnerApplication, savePartnerProfile } from '../../redux/partnerSlice';
+import { savePartnerDocument, addPartnerPhotos, removePartnerPhoto, savePartnerProfile } from '../../redux/partnerSlice';
+import { savePartnerStoreProfile, submitPartnerApplication } from '../../redux/apiThunks';
 import { choosePartnerDocument, choosePartnerPhotos, fileSize } from '../../utils/partnerMedia';
 import { validateRestaurant } from '../../data/partnerOrders';
 import { routes } from '../../navigation/routes';
@@ -19,6 +20,8 @@ export default function PartnerDocumentsScreen({ navigation }) {
   const { documents: files, photos, profile, userKey, application } = usePartner();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState('');
+  // The server needs the restaurant's coordinates. With no Mapbox token it answers LOCATION_REQUIRED and this form offers a labelled fictional point.
+  const [needsLocation, setNeedsLocation] = useState(false);
   async function selectFile(kind) {
     setBusy(kind); setError('');
     try {
@@ -38,17 +41,26 @@ export default function PartnerDocumentsScreen({ navigation }) {
     } catch (problem) { setError('Could not keep those photos. Please try again.'); }
     finally { setBusy(null); }
   }
-  function submit() {
+  async function submit() {
     const problem = validateRestaurant(profile);
     if (problem) { setError(`Complete your restaurant details first. ${problem}`); return; }
     if (documents.some(([kind]) => !files[kind])) { setError('Choose a business license, owner CNIC, and restaurant logo before submitting.'); return; }
     dispatch(savePartnerProfile({ userKey, profile }));
-    // An approved store only updates its details; it is not sent back for review.
-    if (application.status === 'Approved') { openPartnerTab(navigation, routes.PARTNER_STORE); return; }
-    dispatch(submitPartnerApplication({ userKey, at: new Date().toISOString() }));
-    navigation.replace(routes.PARTNER_UNDER_REVIEW);
+    setBusy('submit'); setError('');
+    try {
+      // An approved store only updates its details; it is not sent back for review.
+      if (application.status === 'Approved') {
+        const saved = await dispatch(savePartnerStoreProfile(profile));
+        if (!saved.ok) { setError(saved.error); return; }
+        openPartnerTab(navigation, routes.PARTNER_STORE);
+        return;
+      }
+      const result = await dispatch(submitPartnerApplication());
+      if (!result.ok) { setError(result.error); setNeedsLocation(['LOCATION_REQUIRED', 'GEOCODING_UNAVAILABLE'].includes(result.code)); return; }
+      navigation.replace(routes.PARTNER_UNDER_REVIEW);
+    } finally { setBusy(null); }
   }
-  return <PartnerLayout navigation={navigation} title="Documents & photos" error={error} footer={<AppButton title={application.status === 'Approved' ? 'Save changes' : 'Submit for approval →'} onPress={submit} disabled={Boolean(busy)} />}>
+  const useSampleLocation = () => { dispatch(savePartnerProfile({ userKey, profile: { location: { lat: 31.4697, lng: 74.2728 } } })); setNeedsLocation(false); setError(''); };  return <PartnerLayout navigation={navigation} title="Documents & photos" error={error} footer={<AppButton title={busy === 'submit' ? 'Submitting…' : application.status === 'Approved' ? 'Save changes' : 'Submit for approval →'} onPress={submit} disabled={Boolean(busy)} />}>
     <View style={styles.progress} />
     <View style={ui.between}><AppText variant="small" color={COLORS.textSecondary}>Choose clear photos or PDFs.</AppText><AppText variant="caption" color={COLORS.primary}>Step 2 of 2</AppText></View>
     {documents.map(([kind, title, hint]) => <View key={kind} style={[ui.card, ui.row]}>
@@ -63,7 +75,9 @@ export default function PartnerDocumentsScreen({ navigation }) {
       <Image source={{ uri: photo.uri }} style={styles.image} />
       <Pressable accessibilityLabel={`Remove photo ${photo.name}`} style={styles.remove} onPress={() => dispatch(removePartnerPhoto({ userKey, uri: photo.uri }))}><AppText color={COLORS.danger}>×</AppText></Pressable>
     </View>)}<Pressable accessibilityRole="button" accessibilityLabel="Add restaurant photos" disabled={Boolean(busy)} style={[styles.thumbnail, styles.add]} onPress={addPhotos}><AppText variant="heading" color={COLORS.primary}>+</AppText></Pressable></View>
-    <Notice icon="info" title="Your restaurant goes live after review">Files and this application stay on this device in the frontend preview.</Notice>
+    {needsLocation ? <AppButton variant="outline" title="Use a sample location (fictional point in Lahore)" onPress={useSampleLocation} /> : null}
+    {profile.location ? <Notice icon="info" title="Sample location selected">The restaurant will be placed at a fictional point in Lahore for delivery distances.</Notice> : null}
+    <Notice icon="info" title="Demo review only">Picked files stay on this device. The application sends only demo document references; there is no real identity or document verification.</Notice>
     <AppButton title="Edit restaurant details" variant="text" onPress={() => navigation.navigate(routes.PARTNER_REGISTER)} />
   </PartnerLayout>;
 }

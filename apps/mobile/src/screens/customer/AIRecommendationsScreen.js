@@ -8,9 +8,9 @@ import DishCard from '../../components/DishCard';
 import ScreenLayout from '../../components/customer/ScreenLayout';
 import { Notice, ui } from '../../components/customer/ui';
 import { NoMatchContent } from './NoMatchScreen';
-import { selectAvailableItems } from '../../redux/menuSlice';
+import { selectAvailableItems, selectCatalogRestaurants } from '../../redux/menuSlice';
 import { addItem } from '../../redux/cartSlice';
-import { restaurant, makeCartItem, formatPrice, ratingLabel } from '../../data/catalog';
+import { makeCartItem, formatPrice, ratingLabel } from '../../data/catalog';
 import { matchDishes } from '../../data/discovery';
 import { getFoodPhoto } from '../../data/foodPhotos';
 import { COLORS } from '../../theme/colors';
@@ -22,6 +22,8 @@ const EMPTY_PREFERENCES = [];
 export default function AIRecommendationsScreen({ navigation, route }) {
   const dispatch = useDispatch();
   const menuItems = useSelector(selectAvailableItems);
+  const venues = useSelector(selectCatalogRestaurants);
+  const venueOf = dish => venues.find(venue => venue.id === String(dish.restaurantId)) || venues[0];
   const prompt = route.params?.prompt || 'Creamy chicken pasta under Rs. 1,200';
   const preferences = route.params?.preferences || EMPTY_PREFERENCES;
   const [matches, setMatches] = useState(() => matchDishes(menuItems, prompt, preferences));
@@ -68,11 +70,11 @@ export default function AIRecommendationsScreen({ navigation, route }) {
       <View style={styles.heroCard}>
         <Pressable onPress={() => navigation.navigate(routes.DISH_DETAIL, { dishId: top.id })}>
           {photo ? <Image source={photo} style={styles.photo} /> : <View style={styles.photo}><AppText style={styles.emoji}>{top.symbol}</AppText></View>}
-          <View style={styles.photoBadge}><AppText variant="small" style={ui.bold}>{top.category} · {restaurant.time}</AppText></View>
+          <View style={styles.photoBadge}><AppText variant="small" style={ui.bold}>{top.category} · {venueOf(top).time}</AppText></View>
         </Pressable>
         <View style={styles.heroBody}>
           <View style={ui.between}><AppText variant="subheading" style={ui.flex}>{top.name}</AppText><AppText color={COLORS.warning} style={ui.bold}>★ {ratingLabel(top)}</AppText></View>
-          <AppText variant="small" color={COLORS.textSecondary}>{restaurant.name}</AppText>
+          <AppText variant="small" color={COLORS.textSecondary}>{top.restaurant}</AppText>
           <AppText variant="heading" color={COLORS.primary}>{formatPrice(top.price)}</AppText>
           <Notice icon="check" title="Why this matches">{top.aiReason || `${top.tags.join(' · ')}. Price and rating come from the current menu.`}</Notice>
           <AppButton title="+  Add to Cart" onPress={() => add(top)} />
@@ -82,7 +84,7 @@ export default function AIRecommendationsScreen({ navigation, route }) {
       </View>
       {matches.length > 1 ? <AppText variant="subheading">Other good matches</AppText> : null}
       {matches.slice(1).map(dish => <View key={dish.id}>
-        <DishCard dish={dish} restaurant={restaurant} showRestaurant={false} onPress={() => navigation.navigate(routes.DISH_DETAIL, { dishId: dish.id })} />
+        <DishCard dish={dish} restaurant={venueOf(dish)} showRestaurant={false} onPress={() => navigation.navigate(routes.DISH_DETAIL, { dishId: dish.id })} />
       </View>)}
       <AppButton title="Refine Search & Preferences" variant="outline" onPress={() => navigation.navigate(routes.AI, { prompt })} />
     </>}

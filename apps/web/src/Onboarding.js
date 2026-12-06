@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import usePartner from '@foodmind/mobile/src/components/partner/usePartner';
 import useRider from '@foodmind/mobile/src/components/rider/useRider';
-import { validateRestaurant } from '@foodmind/mobile/src/data/partnerOrders';
-import { addPartnerPhotos, removePartnerPhoto, savePartnerDocument, savePartnerProfile, submitPartnerApplication } from '@foodmind/mobile/src/redux/partnerSlice';
-import { riderApplicationProblem, saveRiderDocument, saveRiderProfile, submitRiderApplication } from '@foodmind/mobile/src/redux/riderSlice';
+import { validateRestaurant } from '@foodmind/core';
+import { addPartnerPhotos, removePartnerPhoto, savePartnerDocument, savePartnerProfile } from '@foodmind/core';
+import { riderApplicationProblem, saveRiderDocument, saveRiderProfile } from '@foodmind/core';
+import { savePartnerStoreProfile, submitPartnerApplication, submitRiderApplication } from '@foodmind/core';
 import { Link, useBrowser } from './browser';
 
 function readFile(file) {
@@ -46,13 +47,17 @@ export default function Onboarding({ partnerMode = false }) {
   const dispatch = useDispatch(); const { go } = useBrowser();
   const [form, setForm] = useState(account.profile);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  // The server needs the restaurant's coordinates; with no Mapbox token it answers LOCATION_REQUIRED and the form offers a labelled fictional point.
+  const [needsLocation, setNeedsLocation] = useState(false);
   const set = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
   const steps = partnerMode ? ['Restaurant Details', 'Documents & Photos', 'Review & Submit', 'Approval'] : ['Personal Details', 'Upload Documents', 'Review & Submit', 'Verification'];
   const detailsDone = partnerMode ? Boolean(form.name && form.ownerName && form.address) : Boolean(form.fullName && form.city);
   const docsDone = (partnerMode ? partnerDocs : riderDocs).every(([key]) => account.documents[key]);
   const activeStep = !detailsDone ? 0 : !docsDone ? 1 : 2;
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
+    if (busy) return;
     const profile = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, typeof value === 'string' && !key.endsWith('Uri') ? value.trim() : value]));
     if (partnerMode && account.documents.logo?.uri) profile.logoUri = account.documents.logo.uri;
     const problem = partnerMode ? validateRestaurant(profile) || (partnerDocs.some(([key]) => !account.documents[key]) ? 'Choose a business license, owner CNIC, and restaurant logo before submitting.' : '') : riderApplicationProblem({ profile, documents: account.documents });
@@ -60,10 +65,15 @@ export default function Onboarding({ partnerMode = false }) {
     const data = { userKey: account.userKey };
     const approved = account.application.status === 'Approved';
     dispatch(partnerMode ? savePartnerProfile({ ...data, profile }) : saveRiderProfile({ ...data, profile }));
-    if (!approved) dispatch(partnerMode ? submitPartnerApplication({ ...data, at: new Date().toISOString() }) : submitRiderApplication({ ...data, at: new Date().toISOString() }));
+    setBusy(true); setError('');
+    try {
+      // Only demo document references are sent; an approved partner just updates the restaurant's details.
+      const result = await dispatch(approved ? (partnerMode ? savePartnerStoreProfile(profile) : async () => ({ ok: true })) : partnerMode ? submitPartnerApplication() : submitRiderApplication());
+      if (!result.ok) { setError(result.error); setNeedsLocation(['LOCATION_REQUIRED', 'GEOCODING_UNAVAILABLE'].includes(result.code)); return; }
+    } finally { setBusy(false); }
     go(partnerMode ? (approved ? '/partner/store' : '/partner/onboarding/status') : (approved ? '/rider/profile' : '/rider/onboarding/status'), true);
   }
-  return <form onSubmit={submit} className="fw-onboarding">
+  const useSampleLocation = () => { set('location', { lat: 31.4697, lng: 74.2728 }); dispatch(savePartnerProfile({ userKey: account.userKey, profile: { location: { lat: 31.4697, lng: 74.2728 } } })); setNeedsLocation(false); setError(''); };  return <form onSubmit={submit} className="fw-onboarding">
     <header className="fw-page-head"><div><span className="fw-kicker">{partnerMode ? 'PARTNER ONBOARDING' : 'RIDER ONBOARDING'}</span><h1 className="fw-page-title">{partnerMode ? 'Become a Partner' : 'Become a Rider'}</h1><p className="fw-muted">Complete each step to submit your application for review.</p></div></header>
     <ol className="fw-onboarding-steps" aria-label="Application progress">{steps.map((label, index) => <li key={label} className={index < activeStep ? 'is-done' : index === activeStep ? 'is-current' : ''}><span className="fw-step-dot">{index < activeStep ? '✓' : index + 1}</span><span>{label}</span></li>)}</ol>
     <div className="fw-split fw-equal">
@@ -78,10 +88,11 @@ export default function Onboarding({ partnerMode = false }) {
         )} />)}
         {partnerMode && <><FileDropzone label="Restaurant & food photos" imageOnly multiple onFiles={photos => dispatch(addPartnerPhotos({ userKey: account.userKey, photos }))} />
           {account.photos.map((photo, index) => <div key={index} className="fw-row fw-record"><img src={photo.uri} width="48" height="48" alt={photo.name} /><span>{photo.name}</span><button type="button" onClick={() => dispatch(removePartnerPhoto({ userKey: account.userKey, uri: photo.uri }))}>Remove</button></div>)}</>}
-        <p>Files stay in this browser in the preview.</p>
+        <p>Files stay in this browser. Only demo document references are sent; there is no real identity or document verification.</p>
       </section>
     </div>
     {error && <p role="alert" className="fw-error">{error}</p>}
-    <div className="fw-form-footer"><Link to={partnerMode ? '/partner/store' : '/rider/profile'}>Cancel</Link><button className="fw-primary">{account.application.status === 'Approved' ? 'Save changes' : partnerMode ? 'Submit for approval' : 'Submit for Verification'}</button></div>
+    {partnerMode && (needsLocation || form.location) && <p><button type="button" className="fw-secondary" onClick={useSampleLocation} disabled={Boolean(form.location)}>{form.location ? 'Sample location selected (fictional point in Lahore)' : 'Use a sample location (fictional point in Lahore)'}</button></p>}
+    <div className="fw-form-footer"><Link to={partnerMode ? '/partner/store' : '/rider/profile'}>Cancel</Link><button className="fw-primary" disabled={busy}>{busy ? 'Submitting…' : account.application.status === 'Approved' ? 'Save changes' : partnerMode ? 'Submit for approval' : 'Submit for Verification'}</button></div>
   </form>;
 }

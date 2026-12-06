@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "plugins": ["./plugins/withWindowsCMake", ["expo-image-picker", { "cameraPermission": false, "microphonePermission": false }]],
+    "plugins": ["./plugins/withWindowsCMake", ["expo-image-picker", { "cameraPermission": false, "microphonePermission": false }], ["expo-location", { "locationWhenInUsePermission": "FoodMind uses your location only while the app is open, to show customers where their delivery is.", "isAndroidBackgroundLocationEnabled": false, "isIosBackgroundLocationEnabled": false }]],
     "android": {
       "package": "com.foodmind.app"
     },

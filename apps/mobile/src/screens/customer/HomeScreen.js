@@ -12,10 +12,9 @@ import AppText from '../../components/AppText';
 import Icon from '../../components/Icon';
 import FoodThumbnail from '../../components/FoodThumbnail';
 import { Notice } from '../../components/customer/ui';
-import { restaurant, formatPrice } from '../../data/catalog';
+import { formatPrice } from '../../data/catalog';
 import { searchDishes } from '../../data/discovery';
-import { selectAvailableItems, selectMenuCategories } from '../../redux/menuSlice';
-import { selectRestaurantOnline } from '../../redux/partnerSlice';
+import { selectAvailableItems, selectCatalogRestaurants, selectMenuCategories } from '../../redux/menuSlice';
 import { getFoodPhoto } from '../../data/foodPhotos';
 import { selectDeliveryAddress } from '../../redux/addressesSlice';
 import { routes } from '../../navigation/routes';
@@ -27,7 +26,7 @@ import { TYPOGRAPHY } from '../../theme/typography';
 export default function HomeScreen({ navigation }) {
   const address = useSelector(selectDeliveryAddress);
   const user = useSelector(state => state.auth.user);
-  const online = useSelector(selectRestaurantOnline);
+  const venues = useSelector(selectCatalogRestaurants);
   const menuItems = useSelector(selectAvailableItems);
   const allCategories = useSelector(selectMenuCategories);
   const [search, setSearch] = useState('');
@@ -37,7 +36,8 @@ export default function HomeScreen({ navigation }) {
   const categories = ['All', ...allCategories.filter(name => menuItems.some(item => item.category === name))];
   const query = search.trim().toLowerCase();
   const dishes = searchDishes(menuItems, query).filter(dish => category === 'All' || dish.category === category);
-  const restaurantMatches = !query || `${restaurant.name} ${restaurant.cuisine}`.toLowerCase().includes(query);
+  const matchingVenues = venues.filter(venue => !query || `${venue.name} ${venue.cuisine}`.toLowerCase().includes(query));
+  const allClosed = venues.every(venue => !venue.isOpen);
   const recommended = query || category !== 'All' ? dishes : dishes.filter(dish => dish.recommended === true);
   const openDish = dish => navigation.navigate(routes.DISH_DETAIL, { dishId: dish.id });
 
@@ -65,7 +65,7 @@ export default function HomeScreen({ navigation }) {
         </Pressable> : null}
       </View>
 
-      {!online ? <View style={styles.notice}><Notice warning icon="clock" title={`${restaurant.name} is closed right now`}>You can browse the menu; ordering opens when the restaurant is back online.</Notice></View> : null}
+      {allClosed ? <View style={styles.notice}><Notice warning icon="clock" title={`${venues.length === 1 ? `${venues[0].name} is` : 'All restaurants are'} closed right now`}>You can browse the menu; ordering opens when a restaurant is back online.</Notice></View> : null}
 
       <Pressable style={styles.aiBanner} onPress={() => navigation.navigate(routes.AI)} accessibilityRole="button" accessibilityLabel="Open FoodMind AI">
         <View style={styles.flex}>
@@ -97,25 +97,25 @@ export default function HomeScreen({ navigation }) {
           renderItem={({ item }) => <Pressable onPress={() => openDish(item)} style={styles.smallCard} accessibilityRole="button" accessibilityLabel={`${item.name}, ${formatPrice(item.price)}`}>
             <FoodThumbnail symbol={item.symbol} dishId={item.id} imageSource={getFoodPhoto(item, { featured: true })} size={134} />
             <AppText style={styles.smallName} numberOfLines={1}>{item.name}</AppText>
-            <AppText variant="caption" color={COLORS.textSecondary} numberOfLines={1}>{restaurant.name}</AppText>
+            <AppText variant="caption" color={COLORS.textSecondary} numberOfLines={1}>{item.restaurant}</AppText>
             <AppText variant="small" color={COLORS.primary} style={styles.bold}>{formatPrice(item.price)}</AppText>
           </Pressable>} />
       </Animated.View>
 
       <AppText variant="subheading" style={[styles.title, styles.sectionGap]}>Restaurants</AppText>
-      {restaurantMatches ? (
-        <Pressable style={styles.restaurant} onPress={() => navigation.navigate(routes.RESTAURANT_DETAIL, { restaurantId: restaurant.id })} accessibilityRole="button" accessibilityLabel={`Open ${restaurant.name}`}>
-          <FoodThumbnail symbol={restaurant.symbol} restaurantId={restaurant.id} size={72} />
+      {matchingVenues.map(venue => (
+        <Pressable key={venue.id} style={styles.restaurant} onPress={() => navigation.navigate(routes.RESTAURANT_DETAIL, { restaurantId: venue.id })} accessibilityRole="button" accessibilityLabel={`Open ${venue.name}`}>
+          <FoodThumbnail symbol={venue.symbol} restaurantId={venue.id} size={72} />
           <View style={styles.restaurantInfo}>
-            <AppText style={styles.bold}>{restaurant.name}</AppText>
-            <AppText variant="caption" color={COLORS.textSecondary}>{restaurant.cuisine}</AppText>
-            <View style={styles.ratingRow}><StarIcon /><AppText variant="caption" color={COLORS.warning} style={styles.bold}>{restaurant.rating} · {restaurant.time}</AppText></View>
-            {!online ? <AppText variant="caption" color={COLORS.danger} style={styles.bold}>Closed now</AppText> : null}
+            <AppText style={styles.bold}>{venue.name}</AppText>
+            <AppText variant="caption" color={COLORS.textSecondary}>{venue.cuisine}</AppText>
+            <View style={styles.ratingRow}><StarIcon /><AppText variant="caption" color={COLORS.warning} style={styles.bold}>{venue.rating ?? 'New'} · {venue.time}</AppText></View>
+            {!venue.isOpen ? <AppText variant="caption" color={COLORS.danger} style={styles.bold}>Closed now</AppText> : null}
           </View>
           <ChevronIcon />
         </Pressable>
-      ) : null}
-      {query && dishes.length === 0 && !restaurantMatches ? (
+      ))}
+      {query && dishes.length === 0 && matchingVenues.length === 0 ? (
         <AppText variant="small" color={COLORS.textSecondary} style={styles.empty}>No matches for “{search}”. Try another dish.</AppText>
       ) : null}
     </ScrollView>

@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { View, Image, Pressable, ScrollView, StyleSheet, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { restaurant, formatPrice, findDish } from '../../data/catalog';
+import { formatPrice, findDish } from '../../data/catalog';
 import { foodPhotos, getFoodPhoto } from '../../data/foodPhotos';
 import { selectMenuItems } from '../../redux/menuSlice';
 import { selectPartnerOrders } from '../../redux/partnerSlice';
@@ -76,14 +76,15 @@ function OrderCard({ order, onAccept, onReject, onReady, onOpen }) {
 
 export default function PartnerPortalScreen({
     onAcceptOrder, onRejectOrder, onReadyOrder, onAddMenuItem, onManageMenu, onSignOut,
-    onOpenOrder, onViewAllOrders, onOpenStore, onCustomerPreview, onDemoOrders,
+    onOpenOrder, onViewAllOrders, onOpenStore, onCustomerPreview, onDemoOrders, actionError,
 }) {
     const dispatch = useDispatch();
-    const { profile, online: isOnline, demoOrders } = usePartner();
+    const [availabilityError, setAvailabilityError] = useState('');
+    const { profile, store, online: isOnline, demoOrders } = usePartner();
     const allOrders = useSelector(selectPartnerOrders);
     const menuItems = useSelector(selectMenuItems);
     const reviews = usePartnerReviews();
-    const storeName = profile.name || restaurant.name;
+    const storeName = profile.name || 'Your restaurant';
     const liveOrders = allOrders.filter(isLiveForPartner).map(order => ({
         id: order.id, number: orderNumber(order), source: order, stage: partnerStage(order),
         image: getFoodPhoto(findDish(order.items[0]?.dishId || order.items[0]?.id, menuItems)),
@@ -97,7 +98,7 @@ export default function PartnerPortalScreen({
     const realOrders = allOrders.filter(order => !order.isDemo);
     const completed = realOrders.filter(order => ['picked-up', 'delivered'].includes(partnerStage(order)));
     const revenue = completed.reduce((sum, order) => sum + order.total, 0);
-    const rating = reviews.length ? `${ratingSummary(reviews).average.toFixed(1)} ★` : `${restaurant.rating} ★`;
+    const rating = reviews.length ? `${ratingSummary(reviews).average.toFixed(1)} ★` : `${store?.rating ?? 'New'} ★`;
     const stats = [
         { label: 'ORDERS', value: String(realOrders.length), note: `${liveOrders.length} active now`, tone: 'success' },
         { label: 'REVENUE', value: formatPrice(revenue), note: `${completed.length} completed`, tone: 'primary' },
@@ -123,9 +124,10 @@ export default function PartnerPortalScreen({
                         <AppText style={styles.medium}>{isOnline ? 'Accepting orders' : 'Not accepting orders'}</AppText>
                         <AppText variant="caption" color={COLORS.textSecondary}>{isOnline ? 'Customers can check out now' : 'Customers can browse but not order'}</AppText>
                     </View>
-                    <Switch value={isOnline} onValueChange={online => dispatch(setPartnerAvailability(online))}
+                    <Switch value={isOnline} onValueChange={async online => { setAvailabilityError(''); const result = await dispatch(setPartnerAvailability(online)); if (!result.ok) setAvailabilityError(result.error); }}
                         accessibilityLabel="Accepting orders" trackColor={{ false: COLORS.border, true: COLORS.success }} thumbColor={COLORS.white} />
                 </AppCard>
+                {availabilityError || actionError ? <AppText variant="small" color={COLORS.danger} accessibilityLiveRegion="polite">{availabilityError || actionError}</AppText> : null}
 
                 <View style={styles.statsRow}>
                     {stats.map(stat => <StatCard key={stat.label} {...stat} />)}

@@ -30,8 +30,9 @@ export default function LoginScreen({ navigation, route, onLogin }) {
 
     setBusy(true);
     try {
-      const success = await onLogin(email.trim().toLowerCase(), password);
-      if (!success) setMessage('Email or password is incorrect.');
+      const result = await onLogin(email.trim().toLowerCase(), password);
+      // Wrong credentials, no connection and a server problem each get their own message (result.kind).
+      if (!result?.success && result?.kind !== 'cancelled') setMessage(result?.message || 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -94,7 +95,7 @@ export default function LoginScreen({ navigation, route, onLogin }) {
           </View>
 
           {message ? (
-            <AppText variant="small" color={COLORS.danger} style={styles.message}>
+            <AppText variant="small" color={COLORS.danger} style={styles.message} accessibilityRole="alert" testID="login-error">
               {message}
             </AppText>
           ) : null}

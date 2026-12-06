@@ -5,7 +5,7 @@ import Icon from './Icon';
 import { COLORS } from '../theme/colors';
 import { RADIUS, SPACING } from '../theme/spacing';
 
-const LABEL_COLOR = { primary: COLORS.white, danger: COLORS.white, secondary: COLORS.primary, outline: COLORS.primary, text: COLORS.primary };
+const LABEL_COLOR = { primary: COLORS.white, danger: COLORS.white, secondary: COLORS.primaryDark, outline: COLORS.primaryDark, text: COLORS.primaryDark };
 
 export default function AppButton({
   title,
@@ -17,7 +17,7 @@ export default function AppButton({
   testID,
   accessibilityLabel,
 }) {
-  const labelColor = LABEL_COLOR[variant] || COLORS.primary;
+  const labelColor = LABEL_COLOR[variant] || COLORS.primaryDark;
   return (
     <Pressable
       onPress={onPress}
@@ -54,8 +54,8 @@ const styles = StyleSheet.create({
   },
   content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.sm },
   label: { textAlign: 'center' },
-  primary: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  danger: { backgroundColor: COLORS.danger, borderColor: COLORS.danger },
+  primary: { backgroundColor: COLORS.primaryAction, borderColor: COLORS.primaryAction },
+  danger: { backgroundColor: COLORS.dangerText, borderColor: COLORS.dangerText },
   secondary: { backgroundColor: COLORS.primaryLight, borderColor: COLORS.primaryLight },
   outline: { backgroundColor: COLORS.surface, borderColor: COLORS.primary },
   text: { backgroundColor: 'transparent', borderColor: 'transparent' },

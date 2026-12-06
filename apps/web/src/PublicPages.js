@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Image } from 'react-native';
 import { Icon } from '@foodmind/ui';
 import { Link } from './browser';
-import { restaurant } from '@foodmind/mobile/src/data/catalog';
+import { restaurant } from '@foodmind/core';
 import { restaurantPhotos } from '@foodmind/mobile/src/data/restaurantPhotos';
 import { routes } from '@foodmind/mobile/src/navigation/routes';
 
@@ -44,9 +44,14 @@ export function Welcome({ route, navigation, onLogin, onRegister }) {
     try {
       if (signup) {
         const result = await onRegister({ name: data.get('name').trim(), email, password }, role);
-        if (result.success) navigation.replace(routes.LOGIN, { registered: true, email: result.email || email });
-        else setError(result.message || 'Could not create your account.');
-      } else if (!await onLogin(email, password)) setError('Email or password is incorrect.');
+        // A new account is already signed in; the router then opens that role's workspace.
+        if (result.success) { if (!result.signedIn) navigation.replace(routes.LOGIN, { registered: true, email: result.email || email }); }
+        else if (result.kind !== 'cancelled') setError(result.message || 'Could not create your account.');
+      } else {
+        // Wrong credentials, no connection and a server problem each carry their own message (result.kind).
+        const result = await onLogin(email, password);
+        if (!result.success && result.kind !== 'cancelled') setError(result.message || 'Could not sign you in. Please try again.');
+      }
     } catch { setError('Could not complete the request. Please try again.'); }
     finally { setBusy(false); }
   }

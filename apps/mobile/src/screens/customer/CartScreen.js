@@ -12,8 +12,9 @@ import MinusIcon from '../../components/icons/MinusIcon';
 import { BillRow, EmptyState, Notice, ui } from '../../components/customer/ui';
 import { changeQuantity, clearCart, removeItem, selectBill, selectCartCount, selectCartLines } from '../../redux/cartSlice';
 import { selectRestaurantOnline } from '../../redux/partnerSlice';
+import { selectCatalogRestaurant } from '../../redux/menuSlice';
 import { routes } from '../../navigation/routes';
-import { restaurant, formatPrice } from '../../data/catalog';
+import { formatPrice } from '../../data/catalog';
 import { confirmAction } from '../../utils/confirm';
 import { plural } from '../../utils/format';
 import { COLORS } from '../../theme/colors';
@@ -25,6 +26,7 @@ export default function CartScreen({ navigation }) {
   const lines = useSelector(selectCartLines);
   const count = useSelector(selectCartCount);
   const online = useSelector(selectRestaurantOnline);
+  const venue = useSelector(selectCatalogRestaurant);
   const { subtotal, platformFee, deliveryFee, cartTotal } = useSelector(selectBill);
   const unavailable = lines.filter(line => !line.available);
   const empty = lines.length === 0;
@@ -33,17 +35,17 @@ export default function CartScreen({ navigation }) {
   const remove = line => confirmAction({ title: `Remove ${line.name}?`, confirmLabel: 'Remove', onConfirm: () => dispatch(removeItem(line.id)) });
 
   return (
-    <ScreenFrame navigation={navigation} title="Your Cart" subtitle={empty ? '' : `${restaurant.name} · ${plural(count, 'item')}`} onBack={false}
+    <ScreenFrame navigation={navigation} title="Your Cart" subtitle={empty ? '' : `${venue?.name} · ${plural(count, 'item')}`} onBack={false}
       right={empty ? null : <Pressable onPress={clear} accessibilityRole="button" accessibilityLabel="Clear cart" hitSlop={10}><AppText variant="small" color={COLORS.danger} style={ui.bold}>Clear</AppText></Pressable>}
       footer={empty ? null : <View style={styles.footer}>
-        <View><AppText variant="caption" color={COLORS.textSecondary}>Total payable</AppText><AppText variant="subheading">{formatPrice(cartTotal)}</AppText></View>
+        <View><AppText variant="caption" color={COLORS.textSecondary}>Estimated total</AppText><AppText variant="subheading">{formatPrice(cartTotal)}</AppText></View>
         <AppButton title="Checkout  →" style={styles.checkout} disabled={!online || unavailable.length > 0 || subtotal === 0} onPress={() => navigation.navigate(routes.CHECKOUT)} />
       </View>}>
       {empty ? <>
         <EmptyState icon="bag" title="Your cart is empty">Add a dish from the menu and it will appear here.</EmptyState>
         <AppButton title="Browse menu" onPress={() => openHome(navigation)} />
       </> : <>
-        {!online ? <Notice warning icon="clock" title={`${restaurant.name} is not accepting orders right now`}>Your cart is saved. You can check out when the restaurant is back online.</Notice> : null}
+        {!online ? <Notice warning icon="clock" title={`${venue?.name} is not accepting orders right now`}>Your cart is saved. You can check out when the restaurant is back online.</Notice> : null}
         {unavailable.length ? <Notice warning icon="warning" title="Some items are no longer available">Remove them to continue to checkout.</Notice> : null}
         {lines.map(line => (
           <View key={line.id} style={[ui.card, !line.available && styles.unavailable]}>

@@ -10,21 +10,22 @@ import StarIcon from '../../components/icons/StarIcon';
 import AppText from '../../components/AppText';
 import DishCard from '../../components/DishCard';
 import { Notice } from '../../components/customer/ui';
-import { restaurant, formatPrice } from '../../data/catalog';
-import { selectAvailableItems } from '../../redux/menuSlice';
+import { formatPrice } from '../../data/catalog';
+import { selectAvailableItems, selectCatalogRestaurants } from '../../redux/menuSlice';
 import { selectCartCount, selectBill } from '../../redux/cartSlice';
-import { selectRestaurantOnline } from '../../redux/partnerSlice';
 import { restaurantPhotos } from '../../data/restaurantPhotos';
 import { routes } from '../../navigation/routes';
 import { plural } from '../../utils/format';
 import { COLORS } from '../../theme/colors';
 import { SPACING, RADIUS } from '../../theme/spacing';
 
-export default function RestaurantScreen({ navigation }) {
+export default function RestaurantScreen({ navigation, route }) {
   const cartCount = useSelector(selectCartCount);
   const { subtotal } = useSelector(selectBill);
-  const dishes = useSelector(selectAvailableItems);
-  const online = useSelector(selectRestaurantOnline);
+  const venues = useSelector(selectCatalogRestaurants);
+  const venue = venues.find(value => value.id === String(route?.params?.restaurantId)) || venues[0];
+  const dishes = useSelector(selectAvailableItems).filter(dish => String(dish.restaurantId) === venue.id);
+  const online = venue.isOpen;
   const [selectedCategory, setSelectedCategory] = useState('All');
 
   const categories = [...new Set(dishes.map(dish => dish.category))];
@@ -35,20 +36,20 @@ export default function RestaurantScreen({ navigation }) {
       contentContainerStyle={styles.content}
       ListHeaderComponent={<>
         <View style={styles.cover}>
-          {restaurantPhotos[restaurant.image]
-            ? <Image source={restaurantPhotos[restaurant.image]} style={styles.coverPhoto} resizeMode="cover" accessibilityIgnoresInvertColors />
-            : <AppText style={styles.coverSymbol}>{restaurant.symbol}</AppText>}
+          {restaurantPhotos[venue.image]
+            ? <Image source={restaurantPhotos[venue.image]} style={styles.coverPhoto} resizeMode="cover" accessibilityIgnoresInvertColors />
+            : <AppText style={styles.coverSymbol}>{venue.symbol}</AppText>}
           <View style={styles.topRow}><BackButton onPress={() => navigation.goBack()} /></View>
         </View>
         <Animated.View entering={FadeIn.duration(300)} style={styles.restaurantIntro}>
-          <AppText variant="heading">{restaurant.name}</AppText>
-          <AppText variant="small" color={COLORS.textSecondary}>{restaurant.cuisine}</AppText>
-          <View style={styles.statsRow}><StarIcon /><AppText variant="small" color={COLORS.warning} style={styles.bold}>{restaurant.rating} rating</AppText></View>
+          <AppText variant="heading">{venue.name}</AppText>
+          <AppText variant="small" color={COLORS.textSecondary}>{venue.cuisine}</AppText>
+          <View style={styles.statsRow}><StarIcon /><AppText variant="small" color={COLORS.warning} style={styles.bold}>{venue.rating ?? 'New'} rating</AppText></View>
           <View style={styles.deliveryFields}>
-            <View style={styles.deliveryInfo}><AppText variant="caption" color={COLORS.textSecondary}>Estimated time</AppText><AppText style={styles.bold} color={COLORS.primaryDark}>{restaurant.time}</AppText></View>
-            <View style={styles.deliveryInfo}><AppText variant="caption" color={COLORS.textSecondary}>Delivery fee</AppText><AppText style={styles.bold} color={COLORS.primaryDark}>{formatPrice(restaurant.deliveryFee)}</AppText></View>
+            <View style={styles.deliveryInfo}><AppText variant="caption" color={COLORS.textSecondary}>Estimated time</AppText><AppText style={styles.bold} color={COLORS.primaryDark}>{venue.time}</AppText></View>
+            <View style={styles.deliveryInfo}><AppText variant="caption" color={COLORS.textSecondary}>Delivery fee</AppText><AppText style={styles.bold} color={COLORS.primaryDark}>{formatPrice(venue.deliveryFee)}</AppText></View>
           </View>
-          <AppText variant="small" color={COLORS.textSecondary} style={styles.description}>{restaurant.description}</AppText>
+          <AppText variant="small" color={COLORS.textSecondary} style={styles.description}>{venue.description}</AppText>
           {!online ? <Notice warning icon="clock" title="Closed right now">You can browse the menu; ordering opens when the restaurant is back online.</Notice> : null}
         </Animated.View>
         <AppText variant="heading" style={styles.menuHeading}>Explore Menu</AppText>
@@ -62,7 +63,7 @@ export default function RestaurantScreen({ navigation }) {
         </View>
       </>}
       renderSectionHeader={({ section }) => <AppText style={styles.sectionHeading}>{section.title}</AppText>}
-      renderItem={({ item }) => <DishCard dish={item} restaurant={restaurant} showRestaurant={false} onPress={() => navigation.navigate(routes.DISH_DETAIL, { dishId: item.id })} />}
+      renderItem={({ item }) => <DishCard dish={item} restaurant={venue} showRestaurant={false} onPress={() => navigation.navigate(routes.DISH_DETAIL, { dishId: item.id })} />}
       ListFooterComponent={<View style={styles.footerSpace} />}
     />
     {cartCount ? <Pressable onPress={() => openCart(navigation)} style={styles.cartBar} accessibilityRole="button">

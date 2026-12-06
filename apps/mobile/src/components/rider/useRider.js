@@ -1,20 +1,18 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { demoRiderAccount } from '../../data/riderRequests';
-import { riderKey, selectRiderAccount } from '../../redux/riderSlice';
+import { riderKey, selectRiderAccount, selectRiderApplication } from '../../redux/riderSlice';
 
-// Read-only view of the signed-in rider. The account itself is created at sign-in (redux/session.js).
+// Read-only view of the signed-in rider: everything comes from Redux, which mirrors the API (redux/thunks/rider.js).
 export default function useRider() {
   const user = useSelector(state => state.auth.user);
   const saved = useSelector(selectRiderAccount);
+  // Onboarding status: the account's approvalStatus from the API, then the submitted application.
+  const application = useSelector(selectRiderApplication);
   const userKey = riderKey(user);
-  const initial = useMemo(() => demoRiderAccount(user), [user]);
   return useMemo(() => ({
-    ...initial, ...saved,
-    profile: { ...initial.profile, ...saved.profile },
-    documents: { ...initial.documents, ...saved.documents },
-    application: { ...initial.application, ...saved.application },
-    deliveries: saved.deliveries?.length ? saved.deliveries : initial.deliveries,
+    ...saved,
+    profile: { fullName: user?.name || '', email: user?.email || '', phone: user?.phone || '', ...saved.profile },
+    application,
     userKey,
-  }), [initial, saved, userKey]);
+  }), [saved, application, user, userKey]);
 }

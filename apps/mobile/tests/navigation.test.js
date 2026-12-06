@@ -27,7 +27,7 @@ afterEach(async () => {
 });
 async function mount(role = 'customer') {
   const store = configureStore({ reducer: { auth, cart, orders, addresses, menu, customer, partner } });
-  store.dispatch(login({ name: 'Demo', email: role === 'partner' ? 'partner@food.com' : 'demo@food.com', role }));
+  store.dispatch(login({ id: `uid-${role}`, name: 'Demo', email: role === 'partner' ? 'partner@food.com' : 'demo@food.com', role, approvalStatus: 'approved' }));
   if (role === 'partner') store.dispatch(loadPartnerExamples({ userKey: 'partner@food.com' }));
   const nav = createNavigationContainerRef();
   const unhandled = jest.fn();
@@ -120,7 +120,7 @@ test('partner tabs retain their state while order workflows open and return to t
 
 test('the dashboard\'s Update Pickup Status opens the status screen for a ready order', async () => {
   const { tree, nav, store, unhandled } = await mount('partner');
-  const { transitionPartnerOrder } = require('../src/redux/partnerSlice');
+  const { transitionPartnerOrder } = require('../src/redux/apiThunks');
   await act(async () => store.dispatch(transitionPartnerOrder({ id: 'DEMO-1033', stage: 'ready' })));
   await press(tree, 'Update Pickup Status');
   expect(nav.getCurrentRoute()).toMatchObject({ name: routes.PARTNER_ORDER_STATUS, params: { orderId: 'DEMO-1033' } });

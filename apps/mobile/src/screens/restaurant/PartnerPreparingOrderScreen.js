@@ -6,7 +6,7 @@ import { usePartnerOrder, PartnerOrderSummary, OrderStageBadge } from '../../com
 import AppText from '../../components/AppText';
 import AppButton from '../../components/AppButton';
 import { EmptyState, ui } from '../../components/customer/ui';
-import { transitionPartnerOrder } from '../../redux/partnerSlice';
+import { transitionPartnerOrder } from '../../redux/apiThunks';
 import { orderNumber, partnerStage } from '../../data/partnerOrders';
 import { routes } from '../../navigation/routes';
 import Icon from '../../components/Icon';
@@ -16,16 +16,18 @@ export default function PartnerPreparingOrderScreen({ navigation, route, hasPart
   const dispatch = useDispatch();
   const order = usePartnerOrder(route.params?.orderId);
   const [now, setNow] = useState(Date.now());
+  const [error, setError] = useState('');
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
   const stage = partnerStage(order);
   const remaining = order?.readyAt ? Math.max(0, Math.ceil((new Date(order.readyAt).getTime() - now) / 60000)) : order?.prepMinutes || 20;
   const total = (order?.prepMinutes || 20) + (order?.delayMinutes || 0);
   const progress = Math.max(0, Math.min(1, 1 - remaining / total));
-  function ready() {
-    Promise.resolve(dispatch(transitionPartnerOrder({ id: order.id, stage: 'ready' })))
-      .then(ok => { if (ok) navigation.navigate(routes.PARTNER_ORDER_STATUS, { orderId: order.id }); });
+  async function ready() {
+    setError('');
+    const result = await dispatch(transitionPartnerOrder({ id: order.id, stage: 'ready' }));
+    if (result.ok) navigation.navigate(routes.PARTNER_ORDER_STATUS, { orderId: order.id }); else setError(result.error);
   }
-  return <PartnerLayout navigation={navigation} title={order ? `Order #${orderNumber(order)}` : 'Preparing Order'} hasTabs={hasPartnerTabs}
+  return <PartnerLayout navigation={navigation} title={order ? `Order #${orderNumber(order)}` : 'Preparing Order'} hasTabs={hasPartnerTabs} error={error}
     footer={order ? <AppButton title={stage === 'preparing' ? 'Mark Ready for Pickup' : 'View Current Status'} icon={stage === 'preparing' ? 'clock' : undefined} variant={stage === 'preparing' ? 'secondary' : 'outline'}
       onPress={stage === 'preparing' ? ready : () => navigation.navigate(routes.PARTNER_ORDER_STATUS, { orderId: order.id })} /> : null}>
     {!order ? <EmptyState title="Order not found">Choose an active order from the Orders tab.</EmptyState> : <>
@@ -35,8 +37,8 @@ export default function PartnerPreparingOrderScreen({ navigation, route, hasPart
         {order.delayMinutes ? <AppText variant="caption" color={COLORS.warning}>Pickup estimate extended by {order.delayMinutes} minutes.</AppText> : null}
       </View>
       <View style={[ui.card, ui.row]}><View style={styles.avatar}><Icon name="rider" size={15} /></View><View style={ui.flex}>
-        <AppText style={ui.bold}>{order.rider ? `${order.rider.name} · ${order.rider.rating} ★` : 'Rider assignment pending'}</AppText>
-        <AppText variant="caption" color={COLORS.textSecondary}>{order.rider ? `${order.rider.vehicle} · Arrives in ${order.rider.eta}${order.rider.isDemo ? ' · Sample rider' : ''}` : 'A rider is assigned when the food is ready.'}</AppText>
+        <AppText style={ui.bold}>{order.rider?.name || 'Rider assignment pending'}</AppText>
+        <AppText variant="caption" color={COLORS.textSecondary}>{order.rider ? [order.rider.vehicle || 'Delivery rider', order.rider.isDemo ? 'Sample rider' : null].filter(Boolean).join(' · ') : 'A rider is assigned when the food is ready.'}</AppText>
       </View></View>
     </>}
   </PartnerLayout>;

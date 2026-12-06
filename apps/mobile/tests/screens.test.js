@@ -6,24 +6,34 @@ import { TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import authReducer, { login } from '../src/redux/authSlice';
 import cartReducer, { addItem } from '../src/redux/cartSlice';
-import ordersReducer, { placeOrder } from '../src/redux/ordersSlice';
+import ordersReducer, { mergeOrders } from '../src/redux/ordersSlice';
 import addressesReducer, { saveAddress } from '../src/redux/addressesSlice';
 import menuReducer from '../src/redux/menuSlice';
-import customerReducer, { selectPoints } from '../src/redux/customerSlice';
+import customerReducer from '../src/redux/customerSlice';
 import { dishes, makeCartItem } from '../src/data/catalog';
 import { routes } from '../src/navigation/routes';
 import AIScreen from '../src/screens/customer/AIScreen';
 import * as apiConfig from '../src/services/api';
+
+jest.mock('../src/services/api', () => {
+  const actual = jest.requireActual('../src/services/api');
+  const fns = names => Object.fromEntries(names.map(name => [name, jest.fn()]));
+  return { ...actual, __esModule: true, hasApiSession: jest.fn(() => false), api: { ...actual.api, orders: { ...actual.api.orders, ...fns(['quote', 'create', 'review', 'editReview']) } } };
+});
 import CheckoutScreen from '../src/screens/customer/CheckoutScreen';
 import RateOrderScreen from '../src/screens/customer/RateOrderScreen';
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  apiConfig.hasApiSession.mockReturnValue(false);
+  for (const name of ['quote', 'create', 'review', 'editReview']) apiConfig.api.orders[name].mockReset();
+});
 
-const order = { id: 'FM123', customerEmail: 'demo@food.com', restaurant: 'Urban Bites', status: 'Delivered', items: [makeCartItem(dishes[0])], total: 1250, payment: 'cash', address: 'Demo Street, Lahore', createdAt: '2026-10-25T00:00:00.000Z' };
+const order = { id: 'FM123', source: 'api', dbStatus: 'delivered', customerEmail: 'demo@food.com', restaurant: 'Urban Bites', status: 'Delivered', items: [makeCartItem(dishes[0])], total: 1250, payment: 'cash', address: 'Demo Street, Lahore', createdAt: '2026-10-25T00:00:00.000Z' };
 function setupStore() {
   const store = configureStore({ reducer: { auth: authReducer, cart: cartReducer, orders: ordersReducer, addresses: addressesReducer, menu: menuReducer, customer: customerReducer } });
-  store.dispatch(login({ name: 'Demo Customer', email: 'demo@food.com', role: 'customer' }));
-  store.dispatch(placeOrder(order));
+  store.dispatch(login({ id: 'uid-demo', name: 'Demo Customer', email: 'demo@food.com', role: 'customer', approvalStatus: 'approved' }));
+  store.dispatch(mergeOrders([order]));
   return store;
 }
 function nav() { return { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), reset: jest.fn() }; }
@@ -136,29 +146,73 @@ test('Ask AI from search sends its request into the chat once', async () => {
   await cleanup(tree);
 });
 
-test('checkout validates its address and routes a saved order to confirmation', async () => {
+const serverOrder = { id: 'ord-501', source: 'api', customerEmail: 'demo@food.com', restaurant: 'Urban Bites', restaurantId: 'urban-bites', status: 'Confirmed', dbStatus: 'placed', partnerStage: 'new', total: 1250, payment: 'cash', items: [{ id: '1', menuItemId: 'creamy-pasta', restaurantId: 'urban-bites', name: dishes[0].name, price: dishes[0].price, quantity: 1 }], createdAt: '2026-12-06T10:00:00.000Z' };
+const placeButton = tree => tree.root.findAll(element => typeof element.props.onPress === 'function').find(element => element.findAll(text => typeof text.props.children === 'string' && text.props.children.startsWith('Place Order')).length > 0);
+
+test('checkout validates its address, shows the estimate until the server quote arrives, and routes the server order to confirmation', async () => {
+  apiConfig.hasApiSession.mockReturnValue(true);
+  apiConfig.api.orders.quote.mockResolvedValue({ quote: { subtotal: 1050, deliveryFee: 175, platformFee: 60, discount: 0, total: 1285 } });
+  apiConfig.api.orders.create.mockResolvedValue({ order: serverOrder });
   const store = setupStore();
   store.dispatch(addItem(makeCartItem(dishes[0])));
   const { tree, navigation } = await mount(CheckoutScreen, store);
-  const submit = tree.root.findAll(element => typeof element.props.onPress === 'function').find(element => element.findAll(text => typeof text.props.children === 'string' && text.props.children.startsWith('Place Order')).length > 0);
-  await act(async () => submit.props.onPress());
+  expect(allText(tree)).toContain('Rs. 1,285');
+  expect(allText(tree)).toContain('Total');
+  await act(async () => placeButton(tree).props.onPress());
   expect(navigation.reset).not.toHaveBeenCalled();
-  await act(async () => store.dispatch(saveAddress({ userKey: 'demo@food.com', address: { id: 'home', label: 'Home', street: 'Demo Street', city: 'Lahore' } })));
-  await act(async () => submit.props.onPress());
+  expect(apiConfig.api.orders.create).not.toHaveBeenCalled();
+  await act(async () => store.dispatch(saveAddress({ userKey: 'demo@food.com', address: { id: 'home', apiId: 'home', label: 'Home', street: 'Demo Street', city: 'Lahore' } })));
+  await act(async () => placeButton(tree).props.onPress());
+  expect(apiConfig.api.orders.create).toHaveBeenCalledWith(expect.objectContaining({ restaurantId: 'urban-bites', addressId: 'home', checkoutAttemptId: expect.any(String) }));
   expect(store.getState().cart.items).toHaveLength(0);
-  const placed = store.getState().orders.items[0];
-  expect(placed.status).toBe('Confirmed');
-  expect(navigation.reset).toHaveBeenCalledWith({ index: 1, routes: [{ name: routes.CART_ROOT }, { name: routes.ORDER_PLACED, params: { orderId: placed.id } }] });
+  expect(navigation.reset).toHaveBeenCalledWith({ index: 1, routes: [{ name: routes.CART_ROOT }, { name: routes.ORDER_PLACED, params: { orderId: 'ord-501' } }] });
   await cleanup(tree);
 });
 
-test('rating submission saves a review and awards 20 points', async () => {
+test('a failed checkout shows the server message, keeps the cart and never creates a local order', async () => {
+  apiConfig.hasApiSession.mockReturnValue(true);
+  apiConfig.api.orders.quote.mockResolvedValue({ quote: { subtotal: 1050, deliveryFee: 175, platformFee: 60, discount: 0, total: 1285 } });
+  apiConfig.api.orders.create.mockRejectedValue(new apiConfig.ApiError('Cannot reach FoodMind. Check that the API is running.', 0));
+  const store = setupStore();
+  store.dispatch(saveAddress({ userKey: 'demo@food.com', address: { id: 'home', apiId: 'home', label: 'Home', street: 'Demo Street', city: 'Lahore' } }));
+  store.dispatch(addItem(makeCartItem(dishes[0])));
+  const { tree, navigation } = await mount(CheckoutScreen, store);
+  await act(async () => placeButton(tree).props.onPress());
+  expect(allText(tree)).toContain('Cannot reach FoodMind');
+  expect(navigation.reset).not.toHaveBeenCalled();
+  expect(store.getState().cart.items).toHaveLength(1);
+  expect(store.getState().orders.items.map(item => item.id)).toEqual(['FM123']);
+  await act(async () => placeButton(tree).props.onPress());
+  const ids = apiConfig.api.orders.create.mock.calls.map(([body]) => body.checkoutAttemptId);
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe(ids[1]);
+  await cleanup(tree);
+});
+
+test('rating submission saves the review on the server and goes to My Reviews', async () => {
+  apiConfig.hasApiSession.mockReturnValue(true);
+  apiConfig.api.orders.review.mockResolvedValue({ order: { ...order, reviewed: true, review: { restaurantRating: 5, comment: '' } } });
   const { tree, store, navigation } = await mount(RateOrderScreen, setupStore(), { orderId: order.id });
-  const star = tree.root.find(element => element.props.accessibilityLabel === 'Dish rating: 5 stars' && typeof element.props.onPress === 'function');
+  const star = tree.root.find(element => element.props.accessibilityLabel === 'Restaurant rating: 5 stars' && typeof element.props.onPress === 'function');
   await act(async () => star.props.onPress());
-  await press(tree, 'Submit Review · +20 Points');
-  expect(store.getState().customer.byUser['demo@food.com'].reviews[0].rating).toBe(5);
-  expect(selectPoints(store.getState())).toBe(20);
+  const submit = tree.root.findAll(element => typeof element.props.onPress === 'function').find(element => element.findAll(text => typeof text.props.children === 'string' && text.props.children.startsWith('Submit Review')).length > 0);
+  await act(async () => submit.props.onPress());
+  expect(apiConfig.api.orders.review).toHaveBeenCalledWith('FM123', { restaurantRating: 5 });
+  expect(store.getState().orders.items[0].review.restaurantRating).toBe(5);
   expect(navigation.replace).toHaveBeenCalledWith(routes.MY_REVIEWS);
+  await cleanup(tree);
+});
+
+test('an existing review is edited with PUT and a server refusal stays on the screen', async () => {
+  apiConfig.hasApiSession.mockReturnValue(true);
+  const store = setupStore();
+  store.dispatch(mergeOrders([{ ...order, reviewed: true, review: { restaurantRating: 4, comment: 'Fine' } }]));
+  apiConfig.api.orders.editReview.mockRejectedValue(new apiConfig.ApiError('Reviews can no longer be edited.', 409));
+  const { tree, navigation } = await mount(RateOrderScreen, store, { orderId: order.id });
+  const save = tree.root.findAll(element => typeof element.props.onPress === 'function').find(element => element.findAll(text => text.props.children === 'Save Review Changes').length > 0);
+  await act(async () => save.props.onPress());
+  expect(apiConfig.api.orders.editReview).toHaveBeenCalledWith('FM123', { restaurantRating: 4, comment: 'Fine' });
+  expect(allText(tree)).toContain('Reviews can no longer be edited.');
+  expect(navigation.replace).not.toHaveBeenCalled();
   await cleanup(tree);
 });

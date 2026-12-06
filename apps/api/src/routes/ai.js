@@ -1,9 +1,10 @@
 const express = require('express');
 const chat = require('../services/chat');
+const { authenticate } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.post('/chat', async (req, res) => {
+router.post('/chat', authenticate, async (req, res) => {
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 500) : '';
   if (!Array.isArray(req.body?.menu)) return res.status(400).json({ error: 'A valid menu array is required.' });
   if (!prompt) return res.status(400).json({ error: 'A prompt is required.' });

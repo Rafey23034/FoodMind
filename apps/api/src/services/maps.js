@@ -1,5 +1,4 @@
 const config = require('../config');
-const { distanceMeters } = require('../utils/geo');
 const { HttpError } = require('../errors');
 
 const routeCache = new Map();
@@ -42,8 +41,8 @@ async function geocode(address) {
     country: config.mapbox.country,
     limit: 1,
     autocomplete: false,
-    // Address coordinates are stored in MySQL, so request permanent results.
-    permanent: true,
+    // Stored coordinates need permanent results, which only entitled accounts may request (MAPBOX_PERMANENT_GEOCODING=1).
+    permanent: config.mapbox.permanentGeocoding,
   });
   return featureLocation(body.features?.[0]);
 }
@@ -55,26 +54,19 @@ async function reverseGeocode(lat, lng) {
       latitude: lat,
       longitude: lng,
       language: config.mapbox.language,
-      permanent: true,
+      permanent: config.mapbox.permanentGeocoding,
     });
     formattedAddress = featureLocation(body.features?.[0])?.formattedAddress || null;
   }
   return { lat: Number(lat), lng: Number(lng), formattedAddress };
 }
 
-function fallbackRoute(origin, destination) {
-  const distanceM = Math.max(1, Math.round(distanceMeters(origin, destination) * 1.25));
-  return {
-    distanceM,
-    durationS: Math.max(60, Math.round(distanceM / 7)),
-    coordinates: [origin, destination],
-    provider: 'straight-line',
-  };
-}
+// Driving route from Mapbox Directions, or null when it cannot be had (no token, no route, Mapbox down).
+// There is deliberately no straight-line stand-in: callers must show 'route unavailable' instead of an invented ETA.
+const isConfigured = () => Boolean(config.mapbox.accessToken);
 
 async function computeRoute(origin, destination) {
-  if (!origin || !destination) return null;
-  if (!config.mapbox.accessToken) return fallbackRoute(origin, destination);
+  if (!origin || !destination || !isConfigured()) return null;
 
   const cacheKey = [origin.lat, origin.lng, destination.lat, destination.lng]
     .map(value => value.toFixed(4)).join(':');
@@ -99,8 +91,8 @@ async function computeRoute(origin, destination) {
     }
     value = { distanceM: route.distance, durationS: route.duration, coordinates, provider: 'mapbox' };
   } catch (error) {
-    console.warn('Mapbox route failed, using straight-line fallback:', error.message);
-    value = fallbackRoute(origin, destination);
+    console.warn('Mapbox route unavailable:', error.message);
+    return null;
   }
 
   routeCache.set(cacheKey, { createdAt: Date.now(), value });
@@ -143,4 +135,4 @@ async function staticMap({ line, markers, width = 600, height = 300 }) {
   return Buffer.from(await response.arrayBuffer());
 }
 
-module.exports = { geocode, reverseGeocode, computeRoute, staticMap, staticMapUrl };
+module.exports = { isConfigured, geocode, reverseGeocode, computeRoute, staticMap, staticMapUrl };

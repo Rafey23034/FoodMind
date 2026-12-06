@@ -3,6 +3,8 @@ import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useStore } from 'react-redux';
 import AppText from '../components/AppText';
 import { hydrateStore, startPersistence } from './persistence';
+import { attachAppRealtime } from '../services/appRealtime';
+import { retryRealtime } from '../services/firestoreRealtime';
 import { COLORS } from '../theme/colors';
 
 // Loads saved data once, then keeps AsyncStorage in sync with the Redux store.
@@ -13,14 +15,16 @@ export default function AppStorage({ children }) {
     let active = true;
     let persistence = null;
     let appState = null;
+    let detachRealtime = null;
     hydrateStore(store).finally(() => {
       if (!active) return;
       persistence = startPersistence(store);
+      detachRealtime = attachAppRealtime(store);
       // Save immediately when the app goes to the background.
-      appState = AppState.addEventListener?.('change', next => { if (next !== 'active') persistence.flush(); });
+      appState = AppState.addEventListener?.('change', next => { if (next !== 'active') persistence.flush(); else retryRealtime(); });
       setReady(true);
     });
-    return () => { active = false; appState?.remove?.(); persistence?.stop(); };
+    return () => { active = false; appState?.remove?.(); detachRealtime?.(); persistence?.stop(); };
   }, [store]);
   if (ready) return children;
   return <View style={styles.loading} accessibilityLabel="Loading FoodMind">

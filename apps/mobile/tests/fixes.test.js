@@ -6,17 +6,16 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import auth, { login, logout, updateUser } from '../src/redux/authSlice';
 import cart, { addItem, selectBill, selectCartLines } from '../src/redux/cartSlice';
-import orders, { placeOrder, selectMyOrders } from '../src/redux/ordersSlice';
+import orders, { mergeOrders, selectMyOrders } from '../src/redux/ordersSlice';
 import addresses, { saveAddress } from '../src/redux/addressesSlice';
-import menu, { saveMenuItem, toggleMenuItem, selectAvailableItems } from '../src/redux/menuSlice';
-import customer, { selectPoints } from '../src/redux/customerSlice';
-import partner, { setPartnerOnline, loadPartnerExamples } from '../src/redux/partnerSlice';
-import rider, { saveRiderProfile, saveRiderDocument, submitRiderApplication, riderApplicationProblem, selectRiderAccount, acceptRiderRequest, declineRiderRequest, advanceRiderDelivery, rateRiderDelivery } from '../src/redux/riderSlice';
-import { checkout, advanceOrderDemo, cancelMyOrder } from '../src/redux/orderThunks';
+import menu, { selectAvailableItems } from '../src/redux/menuSlice';
+import customer from '../src/redux/customerSlice';
+import partner, { loadPartnerExamples } from '../src/redux/partnerSlice';
+import rider, { saveRiderProfile, saveRiderDocument, riderApplicationProblem, selectRiderAccount, setRiderActiveDelivery, setRiderApiOffer, setRiderDeliveries, setRiderOnline, rateRiderDelivery } from '../src/redux/riderSlice';
 import { startSession } from '../src/redux/session';
-import { hydrateStore, startPersistence, SESSION_KEY } from '../src/storage/persistence';
-import { dishes, makeCartItem, restaurant, formatPrice } from '../src/data/catalog';
-import { partnerStage } from '../src/data/partnerOrders';
+import { configureCoreRedux } from '@foodmind/core';
+import { hydrateStore, startPersistence } from '../src/storage/persistence';
+import { dishes, makeCartItem, formatPrice } from '../src/data/catalog';
 import { searchDishes, matchDishes, restaurantMeetsTime } from '../src/data/discovery';
 import { plural } from '../src/utils/format';
 import { CHAT_STARTERS, LOCAL_SUGGESTIONS, contextualPrompt, historyForServer, localChatReply } from '../src/data/aiChat';
@@ -28,13 +27,17 @@ const reducer = { auth, cart, orders, addresses, menu, customer, partner, rider 
 const makeStore = () => configureStore({ reducer });
 const A = { name: 'Customer A', email: 'a@food.com', role: 'customer' };
 const B = { name: 'Customer B', email: 'b@food.com', role: 'customer' };
-const home = { id: 'home', label: 'Home', street: 'Demo Street', city: 'Lahore' };
+const home = { id: 'home', apiId: 'home', label: 'Home', street: 'Demo Street', city: 'Lahore' };
+const apiOrder = (id, email, extra = {}) => ({ id, source: 'api', customerEmail: email, restaurant: 'Urban Bites', status: 'Confirmed', dbStatus: 'placed', partnerStage: 'new', items: [makeCartItem(dishes[0])], total: 1250, createdAt: '2026-11-01T00:00:00.000Z', ...extra });
 function readyToOrder(store, user = A) {
   store.dispatch(login(user));
   store.dispatch(saveAddress({ userKey: user.email, address: home }));
   store.dispatch(addItem(makeCartItem(dishes[0])));
 }
-beforeEach(() => AsyncStorage.clear());
+beforeEach(() => {
+  configureCoreRedux({ authService: { restore: async () => ({ status: 'signed-out' }), onAuthChange: () => () => {} } });
+  return AsyncStorage.clear();
+});
 
 describe('account isolation', () => {
   test('each account keeps its own cart across sign-out and sign-in', () => {
@@ -52,18 +55,15 @@ describe('account isolation', () => {
     expect(store.getState().cart.items[0]).toMatchObject({ dishId: dishes[0].id, quantity: 2 });
   });
 
-  test('customers only see the orders they placed', () => {
+  test('customers only see the orders the API returned for them', () => {
     const store = makeStore();
-    readyToOrder(store, A);
-    expect(store.dispatch(checkout()).ok).toBe(true);
+    store.dispatch(login(A));
+    store.dispatch(mergeOrders([apiOrder('o1', 'a@food.com', { customerName: 'Customer A' }), apiOrder('o2', 'b@food.com')]));
+    expect(selectMyOrders(store.getState())).toHaveLength(1);
     store.dispatch(logout());
     store.dispatch(login(B));
-    expect(selectMyOrders(store.getState())).toHaveLength(0);
-    expect(store.getState().orders.items).toHaveLength(1);
-    store.dispatch(logout());
-    store.dispatch(login(A));
-    expect(selectMyOrders(store.getState())).toHaveLength(1);
-    expect(selectMyOrders(store.getState())[0]).toMatchObject({ customerEmail: 'a@food.com', customerName: 'Customer A', partnerStage: 'new' });
+    expect(selectMyOrders(store.getState()).map(order => order.id)).toEqual(['o2']);
+    expect(selectMyOrders(store.getState())[0]).toMatchObject({ customerEmail: 'b@food.com', partnerStage: 'new', source: 'api' });
   });
 
   test('profile edits update the session without replacing email or role', () => {
@@ -85,159 +85,94 @@ describe('checkout validation', () => {
     expect(selectAvailableItems(store.getState())).toBe(items);
   });
 
-  test('a dish the partner hid is removed from the cart instead of being ordered', () => {
-    const store = makeStore();
-    readyToOrder(store);
-    store.dispatch(addItem(makeCartItem(dishes[1])));
-    store.dispatch(toggleMenuItem(dishes[0].id));
-    expect(selectCartLines(store.getState()).find(line => line.dishId === dishes[0].id).available).toBe(false);
-    const result = store.dispatch(checkout());
-    expect(result.ok).toBe(false);
-    expect(result.error).toContain('no longer available');
-    expect(store.getState().cart.items.map(item => item.dishId)).toEqual([dishes[1].id]);
-    expect(store.getState().orders.items).toHaveLength(0);
-    expect(store.dispatch(checkout()).ok).toBe(true);
-  });
-
-  test('price changes are shown before ordering and the order uses the current price', () => {
-    const store = makeStore();
-    readyToOrder(store);
-    store.dispatch(saveMenuItem({ ...dishes[0], price: dishes[0].price + 100 }));
-    expect(selectBill(store.getState()).subtotal).toBe(dishes[0].price + 100);
-    expect(store.dispatch(checkout()).error).toContain('prices changed');
-    const result = store.dispatch(checkout());
-    expect(result.ok).toBe(true);
-    expect(store.getState().orders.items[0].items[0].price).toBe(dishes[0].price + 100);
-  });
-
-  test('ordering is blocked while the restaurant is offline', () => {
-    const store = makeStore();
-    readyToOrder(store);
-    store.dispatch(setPartnerOnline({ userKey: restaurant.ownerEmail, online: false }));
-    expect(store.dispatch(checkout())).toEqual({ ok: false, error: `${restaurant.name} is not accepting orders right now.` });
-    store.dispatch(setPartnerOnline({ userKey: restaurant.ownerEmail, online: true }));
-    expect(store.dispatch(checkout()).ok).toBe(true);
-  });
-});
-
-describe('one order lifecycle for customer and partner', () => {
-  test('demo progress keeps the partner stage in sync and awards points once on delivery', () => {
-    const store = makeStore();
-    readyToOrder(store);
-    const { orderId } = store.dispatch(checkout());
-    const stage = () => partnerStage(store.getState().orders.items[0]);
-    store.dispatch(advanceOrderDemo(orderId));
-    expect(store.getState().orders.items[0]).toMatchObject({ status: 'Preparing', partnerStage: 'preparing', prepMinutes: 20 });
-    expect(store.getState().orders.items[0].readyAt).toBeTruthy();
-    store.dispatch(advanceOrderDemo(orderId));
-    expect(stage()).toBe('ready');
-    store.dispatch(advanceOrderDemo(orderId));
-    expect(stage()).toBe('picked-up');
-    expect(store.getState().orders.items[0].rider).toMatchObject({ isDemo: true });
-    store.dispatch(advanceOrderDemo(orderId));
-    expect(store.getState().orders.items[0].status).toBe('Delivered');
-    expect(store.dispatch(advanceOrderDemo(orderId))).toBe(false);
-    expect(selectPoints(store.getState())).toBe(20);
-  });
-
-  test('customers can cancel only before the restaurant accepts', () => {
-    const store = makeStore();
-    readyToOrder(store);
-    const { orderId } = store.dispatch(checkout());
-    store.dispatch(advanceOrderDemo(orderId));
-    expect(store.dispatch(cancelMyOrder(orderId))).toBe(false);
-    store.dispatch(addItem(makeCartItem(dishes[1])));
-    const second = store.dispatch(checkout()).orderId;
-    expect(store.dispatch(cancelMyOrder(second))).toBe(true);
-    expect(store.getState().orders.items.find(order => order.id === second)).toMatchObject({ status: 'Rejected', cancelledByCustomer: true });
-  });
 });
 
 describe('saved data', () => {
   test('one unreadable entry is backed up and does not erase the others', async () => {
     await AsyncStorage.setItem('foodmind_addresses_by_user', JSON.stringify({ byUser: { 'a@food.com': [home] }, selectedByUser: { 'a@food.com': 'home' } }));
-    await AsyncStorage.setItem('orders', '{not json');
+    await AsyncStorage.setItem('foodmind_partner_menu', '{not json');
     const store = makeStore();
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    configureCoreRedux({ authService: { restore: async () => ({ status: 'signed-in', user: { ...A, id: 'uid-a', approvalStatus: 'approved' } }), onAuthChange: () => () => {} } });
     await hydrateStore(store);
     warn.mockRestore();
     expect(store.getState().addresses.byUser['a@food.com']).toEqual([home]);
     const keys = await AsyncStorage.getAllKeys();
-    expect(keys.some(key => key.startsWith('orders.corrupt-'))).toBe(true);
+    expect(keys.some(key => key.startsWith('foodmind_partner_menu.corrupt-'))).toBe(true);
     const persistence = startPersistence(store, AsyncStorage, 0);
     await persistence.stop();
     expect(JSON.parse(await AsyncStorage.getItem('foodmind_addresses_by_user')).byUser['a@food.com']).toEqual([home]);
   });
 
-  test('the session and each account\'s cart are restored after a restart', async () => {
+  test('saved addresses that the server never confirmed are dropped when they load', async () => {
+    await AsyncStorage.setItem('foodmind_addresses_by_user', JSON.stringify({ byUser: { 'a@food.com': [{ id: 'local', label: 'Home', street: 'x', city: 'y' }, home] }, selectedByUser: { 'a@food.com': 'local' } }));
+    const store = makeStore();
+    configureCoreRedux({ authService: { restore: async () => ({ status: 'signed-in', user: { ...A, id: 'uid-a', approvalStatus: 'approved' } }), onAuthChange: () => () => {} } });
+    await hydrateStore(store);
+    expect(store.getState().addresses.byUser['a@food.com']).toEqual([home]);
+    expect(store.getState().addresses.selectedByUser['a@food.com']).toBe('home');
+  });
+
+  test('orders are never restored from storage: they are fetched after sign-in, and the old local copy is deleted', async () => {
+    await AsyncStorage.setItem('orders', JSON.stringify([apiOrder('FM-local', 'a@food.com', { source: undefined })]));
+    const store = makeStore();
+    await hydrateStore(store);
+    expect(store.getState().orders.items).toEqual([]);
+    expect(await AsyncStorage.getItem('orders')).toBeNull();
+  });
+
+  test('each account\'s cart survives a restart, but no session, token or password is stored and nothing is cached for a signed-out device', async () => {
     const first = makeStore();
     const persistence = startPersistence(first, AsyncStorage, 0);
     readyToOrder(first, A);
     await persistence.stop();
-    expect(JSON.parse(await AsyncStorage.getItem(SESSION_KEY)).user.email).toBe('a@food.com');
+    const everything = JSON.stringify(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()));
+    expect(await AsyncStorage.getItem('foodmind_session_v1')).toBeNull();
+    expect(everything).not.toMatch(/accessToken|refreshToken|idToken|password/i);
     const second = makeStore();
     await hydrateStore(second);
-    expect(second.getState().auth.user.email).toBe('a@food.com');
+    // Identity comes back from Firebase Auth + GET /auth/me, never from storage.
+    expect(second.getState().auth.user).toBeNull();
+    second.dispatch(login(A));
     expect(second.getState().cart.items).toHaveLength(1);
-    expect(second.getState().addresses.byUser['a@food.com']).toEqual([home]);
+    // Signed out at startup: cached per-user data (addresses, orders...) is cleared, not shown to the next person.
+    expect(second.getState().addresses.byUser).toEqual({});
   });
 
-  test('registered accounts survive a restart', async () => {
-    jest.isolateModules(() => {
-      const accounts = require('../src/data/accounts');
-      expect(accounts.createAccount({ name: 'New', email: 'NEW@food.com', password: 'secret1' }, 'rider')).toEqual({ success: true, email: 'new@food.com' });
-    });
-    await new Promise(resolve => setTimeout(resolve, 0));
-    let accounts;
-    jest.isolateModules(() => { accounts = require('../src/data/accounts'); });
-    expect(accounts.signIn('new@food.com', 'secret1')).toBeNull();
-    await accounts.loadAccounts();
-    expect(accounts.signIn('new@food.com', 'secret1')).toEqual({ name: 'New', email: 'new@food.com', role: 'rider' });
+  test('plaintext accounts and the old session copy from earlier versions are deleted on startup', async () => {
+    await AsyncStorage.setItem('foodmind_accounts_v1', JSON.stringify([{ email: 'x@food.com', password: 'secret1', role: 'rider' }]));
+    await AsyncStorage.setItem('foodmind_session_v1', JSON.stringify({ user: { email: 'x@food.com', role: 'rider', accessToken: 't' } }));
+    const store = makeStore();
+    await hydrateStore(store);
+    expect(await AsyncStorage.getItem('foodmind_accounts_v1')).toBeNull();
+    expect(await AsyncStorage.getItem('foodmind_session_v1')).toBeNull();
+    expect(store.getState().auth.user).toBeNull();
   });
 });
 
 describe('rider fixes', () => {
-  const R = { name: 'New Rider', email: 'newrider@food.com', role: 'rider' };
+  const R = { id: 'uid-rider', name: 'New Rider', email: 'newrider@food.com', role: 'rider', approvalStatus: 'pending' };
   test('an application without a vehicle is explained instead of silently ignored', () => {
     const store = makeStore();
     store.dispatch(startSession(R));
     store.dispatch(saveRiderProfile({ userKey: R.email, profile: { fullName: 'New Rider', phone: '03001234567', city: 'Lahore', vehicleRegistration: 'LEB-1', email: R.email } }));
     for (const kind of ['nationalId', 'drivingLicense', 'vehicleRegistration', 'profilePhoto']) store.dispatch(saveRiderDocument({ userKey: R.email, kind, document: { uri: `file://${kind}` } }));
     expect(riderApplicationProblem(selectRiderAccount(store.getState()))).toBe('Choose your delivery vehicle.');
-    store.dispatch(submitRiderApplication({ userKey: R.email, at: '2026-11-01T00:00:00.000Z' }));
-    expect(selectRiderAccount(store.getState()).application.status).toBe('Draft');
     store.dispatch(saveRiderProfile({ userKey: R.email, profile: { vehicle: 'Motorbike' } }));
-    store.dispatch(submitRiderApplication({ userKey: R.email, at: '2026-11-01T00:00:00.000Z' }));
-    expect(selectRiderAccount(store.getState()).application.status).toBe('Under review');
+    expect(riderApplicationProblem(selectRiderAccount(store.getState()))).toBe('');
   });
 
-  test('a completed delivery can be rated while another delivery is active', () => {
+  test('no rider data is invented at sign-in, and a completed delivery can be rated while another delivery is active', () => {
     const store = makeStore();
     store.dispatch(startSession(R));
     const key = R.email;
-    const deliver = (requestId, deliveryId) => {
-      store.dispatch(acceptRiderRequest({ userKey: key, requestId, deliveryId }));
-      for (const to of ['to-customer', 'arrived', 'completed']) store.dispatch(advanceRiderDelivery({ userKey: key, to }));
-    };
-    deliver('RDR-1042', 'D1');
-    store.dispatch(acceptRiderRequest({ userKey: key, requestId: 'RDR-1043', deliveryId: 'D2' }));
-    expect(selectRiderAccount(store.getState()).activeDelivery.id).toBe('D2');
+    expect(selectRiderAccount(store.getState())).toMatchObject({ deliveries: [], activeDelivery: null, earnings: null, online: false });
+    store.dispatch(setRiderDeliveries({ userKey: key, deliveries: [{ id: 'D1', orderId: 'D1', restaurant: 'Urban Bites', earnings: 150, completedAt: '2026-12-05T10:00:00.000Z', status: 'Delivered', isApi: true }] }));
+    store.dispatch(setRiderActiveDelivery({ userKey: key, delivery: { id: 'D2', orderId: 'D2', status: 'to-pickup', isApi: true } }));
     store.dispatch(rateRiderDelivery({ userKey: key, deliveryId: 'D1', rating: 4, comment: 'Smooth pickup' }));
     expect(selectRiderAccount(store.getState()).deliveries[0]).toMatchObject({ id: 'D1', rating: 4 });
-  });
-
-  test('demo offers pay their fixed fee, a second one cannot start mid-delivery, and declines are remembered', () => {
-    const store = makeStore();
-    store.dispatch(startSession(R));
-    const key = R.email;
-    store.dispatch(acceptRiderRequest({ userKey: key, requestId: 'RDR-1043', deliveryId: 'D9' }));
-    expect(selectRiderAccount(store.getState()).activeDelivery).toMatchObject({ id: 'D9', earnings: 330, status: 'to-pickup' });
-    store.dispatch(acceptRiderRequest({ userKey: key, requestId: 'RDR-1044', deliveryId: 'D10' }));
-    expect(selectRiderAccount(store.getState()).activeDelivery.id).toBe('D9');
-    store.dispatch(declineRiderRequest({ userKey: key, requestId: 'RDR-1044' }));
-    store.dispatch(declineRiderRequest({ userKey: key, requestId: 'RDR-1044' }));
-    expect(selectRiderAccount(store.getState()).declinedRequests).toEqual(['RDR-1044']);
-    expect(selectRiderAccount(store.getState())).not.toHaveProperty('bids');
+    expect(selectRiderAccount(store.getState()).activeDelivery.id).toBe('D2');
+    expect(selectRiderAccount(store.getState())).not.toHaveProperty('declinedRequests');
   });
 });
 
@@ -294,7 +229,7 @@ function screenStore(user) {
   if (user.role === 'customer') {
     store.dispatch(saveAddress({ userKey: user.email, address: home }));
     store.dispatch(addItem(makeCartItem(dishes[0])));
-    store.dispatch(placeOrder({ id: 'FM123', customerEmail: user.email, restaurant: restaurant.name, status: 'Delivered', partnerStage: 'delivered', items: [makeCartItem(dishes[0]), makeCartItem(dishes[1])], total: 2000, payment: 'cash', address: 'Demo Street, Lahore', createdAt: '2026-10-25T00:00:00.000Z' }));
+    store.dispatch(mergeOrders([{ id: 'FM123', source: 'api', customerEmail: user.email, restaurant: 'Urban Bites', status: 'Delivered', dbStatus: 'delivered', partnerStage: 'delivered', items: [makeCartItem(dishes[0]), makeCartItem(dishes[1])], total: 2000, payment: 'cash', address: 'Demo Street, Lahore', createdAt: '2026-10-25T00:00:00.000Z' }]));
   }
   if (user.role === 'partner') store.dispatch(loadPartnerExamples({ userKey: user.email, at: '2026-10-25T00:00:00.000Z' }));
   return store;
@@ -315,7 +250,7 @@ const AUTH = [['customer', 'LoginScreen', () => require('../src/screens/auth/Log
   ['customer', 'RegisterScreen', () => require('../src/screens/auth/RegisterScreen').default],
   ['customer', 'SplashScreen', () => require('../src/screens/auth/SplashScreen').default],
   ['customer', 'RiderWelcomeScreen', () => require('../src/screens/rider/RiderWelcomeScreen').default]];
-const USERS = { customer: { name: 'Demo Customer', email: 'demo@food.com', role: 'customer' }, partner: { name: 'Demo Owner', email: 'partner@food.com', role: 'partner' }, rider: { name: 'Tariq Mehmood', email: 'rider@food.com', role: 'rider' } };
+const USERS = { customer: { id: 'uid-c', name: 'Demo Customer', email: 'demo@food.com', role: 'customer', approvalStatus: 'approved' }, partner: { id: 'uid-p', name: 'Demo Owner', email: 'partner@food.com', role: 'partner', approvalStatus: 'approved' }, rider: { id: 'uid-r', name: 'Tariq Mehmood', email: 'rider@food.com', role: 'rider', approvalStatus: 'approved' } };
 
 test.each([...CUSTOMER, ...PARTNER, ...RIDER, ...AUTH])('%s %s shows no stray "\\n" or "/n" text', async (role, name, load) => {
   const Screen = load();
@@ -340,27 +275,38 @@ async function renderRider(Screen, user, params = {}) {
   return { tree, store, navigation, text: () => collectText(tree.toJSON()).join(' ') };
 }
 
-test('local demo riders see sample offers with a fixed fee and can accept or decline them', async () => {
-  const { RiderJobsScreen, RiderRequestDetailsScreen } = require('../src/screens/rider/RiderWorkScreens');
-  const jobs = await renderRider(RiderJobsScreen, USERS.rider);
-  expect(jobs.text()).toContain('Delivery offers near you');
-  expect(jobs.text()).not.toMatch(/bid/i);
-  await act(async () => jobs.tree.unmount());
-
-  const details = await renderRider(RiderRequestDetailsScreen, USERS.rider, { requestId: 'RDR-1043' });
-  expect(details.text()).toContain('Accept Delivery · Rs. 330');
-  expect(details.text()).not.toMatch(/bid/i);
-  const accept = details.tree.root.findAll(node => typeof node.props.onPress === 'function' && collectText(node.children).join('').startsWith('Accept Delivery'))[0];
-  await act(async () => accept.props.onPress());
-  expect(selectRiderAccount(details.store.getState()).activeDelivery).toMatchObject({ requestId: 'RDR-1043', earnings: 330 });
-  expect(details.navigation.replace).toHaveBeenCalledWith('RiderActiveDelivery', expect.any(Object));
-  await act(async () => details.tree.unmount());
-});
-
-test('riders signed in through the API wait for a dispatched offer instead of browsing samples', async () => {
+test('the rider jobs screen has no sample offers: it waits for the offer the server dispatches', async () => {
   const { RiderJobsScreen } = require('../src/screens/rider/RiderWorkScreens');
-  const jobs = await renderRider(RiderJobsScreen, { ...USERS.rider, accessToken: 'a1', refreshToken: 'r1' });
-  expect(jobs.text()).toContain('Waiting for an offer');
+  const jobs = await renderRider(RiderJobsScreen, USERS.rider);
+  expect(jobs.text()).toContain('You are offline');
   expect(jobs.text()).not.toContain('Delivery offers near you');
   await act(async () => jobs.tree.unmount());
+
+  const store = makeStore();
+  store.dispatch(startSession(USERS.rider));
+  store.dispatch(setRiderOnline({ userKey: USERS.rider.email, online: true }));
+  let tree;
+  const { RiderJobsScreen: Jobs } = require('../src/screens/rider/RiderWorkScreens');
+  await act(async () => { tree = renderer.create(<Provider store={store}><SafeAreaProvider><Jobs navigation={nav()} route={{ params: {} }} /></SafeAreaProvider></Provider>); });
+  expect(collectText(tree.toJSON()).join(' ')).toContain('Waiting for an offer');
+  await act(async () => tree.unmount());
+});
+
+test('a dispatched offer shows its fixed fee and no bidding, and an expired offer is not shown', async () => {
+  const { RiderRequestDetailsScreen } = require('../src/screens/rider/RiderWorkScreens');
+  const store = makeStore();
+  store.dispatch(startSession(USERS.rider));
+  store.dispatch(setRiderApiOffer({ userKey: USERS.rider.email, offer: { id: 'offer-1', orderId: 'ord-1234567', restaurantName: 'Urban Bites', restaurantAddress: 'Main Blvd', distanceKm: '1.5', deliveryFee: 330 } }));
+  let tree;
+  const navigation = nav();
+  await act(async () => { tree = renderer.create(<Provider store={store}><SafeAreaProvider><RiderRequestDetailsScreen navigation={navigation} route={{ params: { requestId: 'offer-1' } }} /></SafeAreaProvider></Provider>); });
+  const text = collectText(tree.toJSON()).join(' ');
+  expect(text).toContain('Accept Delivery');
+  expect(text).toContain('Rs. 330');
+  expect(text).not.toMatch(/bid/i);
+  await act(async () => tree.unmount());
+
+  const missing = await renderRider(RiderRequestDetailsScreen, USERS.rider, { requestId: 'offer-9' });
+  expect(missing.text()).toContain('Offer not available');
+  await act(async () => missing.tree.unmount());
 });

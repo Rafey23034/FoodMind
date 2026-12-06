@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { routes } from './routes';
 import { signOut } from '../redux/session';
-import { transitionPartnerOrder, loadPartnerExamples } from '../redux/partnerSlice';
+import { loadPartnerExamples } from '../redux/partnerSlice';
+import { syncPartnerData, transitionPartnerOrder } from '../redux/apiThunks';
 import { orderDestination, partnerStage } from '../data/partnerOrders';
 import { CustomerPreviewContext } from './PreviewContext';
 import BackButton from '../components/BackButton';
@@ -51,6 +52,14 @@ const screens = [
 function OverviewTab({ navigation }) {
   const dispatch = useDispatch();
   const { userKey } = usePartner();
+  const [actionError, setActionError] = useState('');
+  useEffect(() => { dispatch(syncPartnerData()); }, [dispatch]);
+  // Accept / ready go through the API; the screen opens only after the server accepted the change, and its error is shown otherwise.
+  async function moveOrder(request, then) {
+    setActionError('');
+    const result = await dispatch(request);
+    if (result.ok) then(); else setActionError(result.error);
+  }
   function openOrder(order) {
     const destination = orderDestination(order);
     if (destination === routes.PARTNER_PREPARING_ORDER) openPartnerPreparation(navigation, order.id);
@@ -64,15 +73,13 @@ function OverviewTab({ navigation }) {
     onOpenStore={() => navigation.navigate(routes.PARTNER_STORE)}
     onCustomerPreview={() => navigation.navigate(routes.PARTNER_CUSTOMER_PREVIEW)}
     onDemoOrders={() => dispatch(loadPartnerExamples({ userKey, at: new Date().toISOString() }))}
-    onAcceptOrder={id => {
-      if (dispatch(transitionPartnerOrder({ id, stage: 'preparing' }))) openPartnerPreparation(navigation, id);
-    }}
+    actionError={actionError}
+    onAcceptOrder={id => moveOrder(transitionPartnerOrder({ id, stage: 'preparing' }), () => openPartnerPreparation(navigation, id))}
     onRejectOrder={id => navigation.navigate(routes.PARTNER_NEW_ORDER, { orderId: id, confirmReject: true })}
     onReadyOrder={order => {
       // Already-ready orders open their status screen; preparing orders are marked ready first.
-      if (partnerStage(order) === 'ready' || dispatch(transitionPartnerOrder({ id: order.id, stage: 'ready' }))) {
-        navigation.navigate(routes.PARTNER_ORDER_STATUS, { orderId: order.id });
-      }
+      const open = () => navigation.navigate(routes.PARTNER_ORDER_STATUS, { orderId: order.id });
+      if (partnerStage(order) === 'ready') open(); else moveOrder(transitionPartnerOrder({ id: order.id, stage: 'ready' }), open);
     }}
     onAddMenuItem={() => navigation.navigate(routes.EDIT_MENU_ITEM)} />;
 }

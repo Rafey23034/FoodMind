@@ -9,7 +9,7 @@ import FoodThumbnail from '../../components/FoodThumbnail';
 import { Chip, Notice, EmptyState, ui } from '../../components/customer/ui';
 import { selectAvailableItems } from '../../redux/menuSlice';
 import { addItem } from '../../redux/cartSlice';
-import { makeCartItem, formatPrice, restaurant, ratingLabel } from '../../data/catalog';
+import { makeCartItem, formatPrice, ratingLabel } from '../../data/catalog';
 import { COLORS } from '../../theme/colors';
 
 // Each row highlights only the better value (higher rating, lower price); ties and text rows stay neutral.
@@ -37,7 +37,7 @@ export default function CompareDishesScreen({ navigation, route }) {
       onPress={() => setChoosing(choosing === index ? null : index)} accessibilityRole="button" accessibilityLabel={`Change ${dish.name}`}>
       <FoodThumbnail dishId={dish.id} symbol={dish.symbol} size={110} />
       <AppText style={[ui.bold, ui.center]}>{dish.name}</AppText>
-      <AppText variant="small" color={COLORS.textSecondary}>{restaurant.name}</AppText>
+      <AppText variant="small" color={COLORS.textSecondary}>{dish.restaurant}</AppText>
       <AppText color={COLORS.primary} style={ui.bold}>{formatPrice(dish.price)}</AppText>
       <AppText variant="small" color={COLORS.warning} style={ui.bold}>★ {ratingLabel(dish)}</AppText>
       <AppText variant="caption" color={COLORS.primary} style={ui.bold}>Change dish ▾</AppText>

@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Image } from 'react-native';
-import { restaurant, makeCartItem, formatPrice, pricing, ratingLabel } from '@foodmind/mobile/src/data/catalog';
+import { restaurant, makeCartItem, formatPrice, pricing, ratingLabel } from '@foodmind/core';
 import { getFoodPhoto } from '@foodmind/mobile/src/data/foodPhotos';
-import { selectAvailableItems, selectMenuItems } from '@foodmind/mobile/src/redux/menuSlice';
-import { addItem } from '@foodmind/mobile/src/redux/cartSlice';
-import { selectIsFavorite, toggleFavorite } from '@foodmind/mobile/src/redux/customerSlice';
-import { userKey } from '@foodmind/mobile/src/redux/userKey';
+import { selectAvailableItems, selectMenuItems } from '@foodmind/core';
+import { addItem } from '@foodmind/core';
+import { selectIsFavorite, toggleFavouriteDish } from '@foodmind/core';
+import { userKey } from '@foodmind/core';
 import { CHAT_STARTERS, historyForServer, localChatReply } from '@foodmind/mobile/src/data/aiChat';
 import { requestAIChat } from '@foodmind/mobile/src/services/aiRecommendations';
 import { Link, Modal, useBrowser } from './browser';
@@ -22,13 +22,15 @@ export function DishPage({ route }) {
   const user = useSelector(state => state.auth.user);
   const id = route.params.dishId;
   const dish = useSelector(state => selectMenuItems(state).find(item => item.id === id));
-  const unavailable = useSelector(state => state.menu.unavailable.includes(id));
-  const favorite = useSelector(state => selectIsFavorite(state, id));
+  const favorite = useSelector(state => selectIsFavorite(state, id, dish?.restaurantId));
   const [zoom, setZoom] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [extra, setExtra] = useState(false);
   const [message, setMessage] = useState('');
+  const unavailable = dish?.available === false;
+  const [favoriteError, setFavoriteError] = useState('');
   if (!dish) return <section className="fw-panel"><h2>Dish not found</h2><Link to={`${base}/home`}>Browse menu</Link></section>;
+  const extraPrice = (dish.options || []).find(option => option.id === 'extra-chicken')?.priceDelta ?? pricing.extraChicken;
   const photo = getFoodPhoto(dish);
   const picture = <Image accessibilityLabel={dish.name} resizeMode="contain" source={photo} style={{ width: '100%', height: 320 }} />;
   return <div className="fw-split fw-seven-five fw-dish-page">
@@ -36,16 +38,17 @@ export function DishPage({ route }) {
     <section className="fw-panel fw-dish-panel">
       <div className="fw-row fw-between"><span className="fw-kicker">{dish.bestseller ? 'BESTSELLER' : dish.recommended ? 'FOODMIND PICK' : dish.category}</span>{dish.rating ? <span className="fw-badge">★ {ratingLabel(dish)}</span> : null}</div>
       <h1 className="fw-page-title">{dish.name}</h1>
-      <p className="fw-muted">{restaurant.name} · {dish.category}</p>
+      <p className="fw-muted">{dish.restaurant || restaurant.name} · {dish.category}</p>
       <p>{dish.description}</p>
       {dish.tags?.length ? <div className="fw-row fw-tag-row">{dish.tags.map(tag => <span key={tag} className="fw-pill">{tag}</span>)}</div> : null}
       <div className="fw-row fw-between fw-dish-price"><div><span className="fw-muted">Price</span><strong>{formatPrice(dish.price)}</strong></div>
-        <button className="fw-pill" aria-pressed={favorite} onClick={() => dispatch(toggleFavorite({ userKey: userKey(user), dishId: dish.id }))}>{favorite ? 'Saved to favourites' : 'Save to favourites'}</button></div>
+        <button className="fw-pill" aria-pressed={favorite} onClick={async () => { setFavoriteError(''); const result = await dispatch(toggleFavouriteDish(dish.id, dish.restaurantId || restaurant.id)); if (!result.ok) setFavoriteError(result.error); }}>{favorite ? 'Saved to favourites' : 'Save to favourites'}</button></div>
+      {favoriteError && <p role="alert" className="fw-error">{favoriteError}</p>}
       {unavailable ? <p>Currently unavailable</p> : <form className="fw-form" onSubmit={event => {
         event.preventDefault(); dispatch(addItem(makeCartItem(dish, Number(quantity), extra))); setMessage(`${quantity} × ${dish.name} added to cart`);
-      }}><h3>Customize</h3>{dish.tags?.includes('chicken') ? <label className="fw-toggle"><input type="checkbox" checked={extra} onChange={event => setExtra(event.target.checked)} />Extra Chicken · + {formatPrice(pricing.extraChicken)}</label> : <p>No customizations available for this dish.</p>}
+      }}><h3>Customize</h3>{dish.tags?.includes('chicken') ? <label className="fw-toggle"><input type="checkbox" checked={extra} onChange={event => setExtra(event.target.checked)} />Extra Chicken · + {formatPrice(extraPrice)}</label> : <p>No customizations available for this dish.</p>}
         <label>Quantity<input type="number" min="1" max="99" required value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
-        <button className="fw-primary fw-block">Add to cart · {formatPrice((dish.price + (extra ? pricing.extraChicken : 0)) * Number(quantity))}</button>
+        <button className="fw-primary fw-block">Add to cart · {formatPrice((dish.price + (extra ? extraPrice : 0)) * Number(quantity))}</button>
       </form>}
       {message && <p role="status">{message} · <Link to={`${base}/cart`}>View cart</Link></p>}
     </section>

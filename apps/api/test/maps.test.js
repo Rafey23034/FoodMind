@@ -18,20 +18,32 @@ const feature = {
   properties: { full_address: '12 Main Road, Lahore, Pakistan' },
 };
 
-test('forward geocoding uses Mapbox v6 permanent results and returns the existing address shape', async t => {
+test('forward geocoding uses Mapbox v6 temporary results by default and returns the existing address shape', async t => {
   t.mock.method(global, 'fetch', async url => {
     const request = new URL(url);
     assert.equal(request.origin + request.pathname, 'https://api.mapbox.com/search/geocode/v6/forward');
     assert.equal(request.searchParams.get('q'), '12 Main Road, Lahore');
     assert.equal(request.searchParams.get('access_token'), 'test-token');
     assert.equal(request.searchParams.get('country'), 'pk');
-    assert.equal(request.searchParams.get('permanent'), 'true');
+    assert.equal(request.searchParams.get('permanent'), 'false');
     assert.equal(request.searchParams.get('autocomplete'), 'false');
     return { ok: true, json: async () => ({ features: [feature] }) };
   });
   assert.deepEqual(await maps.geocode(' 12 Main Road, Lahore '), {
     lat: 31.475, lng: 74.275, formattedAddress: feature.properties.full_address,
   });
+});
+
+test('permanent geocoding is only requested when the account is entitled (MAPBOX_PERMANENT_GEOCODING=1)', async t => {
+  config.mapbox.permanentGeocoding = true;
+  const seen = [];
+  t.mock.method(global, 'fetch', async url => {
+    seen.push(new URL(url).searchParams.get('permanent'));
+    return { ok: true, json: async () => ({ features: [feature] }) };
+  });
+  await maps.geocode('12 Main Road, Lahore');
+  await maps.reverseGeocode(31.47, 74.27);
+  assert.deepEqual(seen, ['true', 'true']);
 });
 
 test('reverse geocoding preserves the requested point and formats Mapbox address components', async t => {
@@ -82,7 +94,7 @@ test('directions uses longitude/latitude, converts GeoJSON, and caches then refr
   assert.equal(stub.mock.callCount(), 2);
 });
 
-test('routing falls back on HTTP errors, no route, invalid geometry, and network failure', async t => {
+test('routing returns null, never an invented straight-line route, on HTTP errors, no route, invalid geometry and network failure', async t => {
   t.mock.method(console, 'warn', () => {});
   const responses = [
     async () => ({ ok: false, status: 429, json: async () => ({ message: 'Rate limited' }) }),
@@ -93,20 +105,18 @@ test('routing falls back on HTTP errors, no route, invalid geometry, and network
   const stub = t.mock.method(global, 'fetch', responses[0]);
   for (const [index, response] of responses.entries()) {
     stub.mock.mockImplementation(response);
-    const start = { ...origin, lat: origin.lat + index / 100 };
-    const route = await maps.computeRoute(start, destination);
-    assert.equal(route.provider, 'straight-line');
-    assert.ok(route.distanceM > 0 && route.durationS > 0);
-    assert.deepEqual(route.coordinates, [start, destination]);
+    assert.equal(await maps.computeRoute({ ...origin, lat: origin.lat + index / 100 }, destination), null);
   }
+  assert.equal(stub.mock.callCount(), responses.length, 'a failed route is not cached');
 });
 
-test('demo fallbacks make no provider requests without a token', async t => {
+test('without a token nothing is requested and there is no route', async t => {
   config.mapbox.accessToken = '';
   const stub = t.mock.method(global, 'fetch', async () => { throw new Error('Unexpected request'); });
+  assert.equal(maps.isConfigured(), false);
   assert.equal(await maps.geocode('Main Road'), null);
   assert.deepEqual(await maps.reverseGeocode(origin.lat, origin.lng), { ...origin, formattedAddress: null });
-  assert.equal((await maps.computeRoute(origin, destination)).provider, 'straight-line');
+  assert.equal(await maps.computeRoute(origin, destination), null);
   assert.equal(await maps.computeRoute(null, destination), null);
   assert.equal(stub.mock.callCount(), 0);
 });

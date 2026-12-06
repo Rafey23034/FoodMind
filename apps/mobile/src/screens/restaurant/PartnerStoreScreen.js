@@ -9,7 +9,7 @@ import AppButton from '../../components/AppButton';
 import { ui } from '../../components/customer/ui';
 import { signOut } from '../../redux/session';
 import { ratingSummary } from '../../data/partnerReviews';
-import { restaurant } from '../../data/catalog';
+
 import { routes } from '../../navigation/routes';
 import Icon from '../../components/Icon';
 import { initials } from '../../utils/format';
@@ -18,9 +18,9 @@ import { COLORS } from '../../theme/colors';
 
 export default function PartnerStoreScreen({ navigation, hasPartnerTabs }) {
   const dispatch = useDispatch();
-  const { profile, application, documents } = usePartner();
+  const { profile, store, application, documents } = usePartner();
   const reviews = usePartnerReviews();
-  const rating = reviews.length ? ratingSummary(reviews).average.toFixed(1) : restaurant.rating;
+  const rating = reviews.length ? ratingSummary(reviews).average.toFixed(1) : (store?.rating ?? 'New');
   const logoInitials = initials(profile.name || 'Your Restaurant');
   const rows = [
     ['location', 'ADDRESS', profile.address || 'Add your restaurant address', routes.PARTNER_EDIT_STORE, 'address'],

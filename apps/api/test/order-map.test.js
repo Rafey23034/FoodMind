@@ -1,22 +1,11 @@
-const test = require('node:test');
+const { test, describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const http = require('node:http');
 const config = require('../src/config');
-const db = require('../src/db');
 const maps = require('../src/services/maps');
-const orders = require('../src/services/orders');
-const app = require('../src/app');
-const { signAccess } = require('../src/middleware/auth');
+const { EMULATOR_SKIP, startApi, signUp, seedVenue, checkoutBody } = require('./helpers/order-emulator');
 
-const httpFetch = fetch;
 const restaurant = { lat: 31.47, lng: 74.27 };
 const home = { lat: 31.52, lng: 74.35 };
-// One order row as ORDER_SELECT returns it: customer 3, partner 4, rider 5.
-const row = (extra = {}) => ({
-  id: 9, status: 'picked_up', customer_id: 3, partner_id: 4, rider_id: 5,
-  restaurant_lat: restaurant.lat, restaurant_lng: restaurant.lng,
-  delivery_lat: home.lat, delivery_lng: home.lng, rider_lat: 31.5, rider_lng: 74.3, ...extra,
-});
 
 function withToken(t, token = 'test-token') {
   const previous = config.mapbox.accessToken;
@@ -57,40 +46,70 @@ test('staticMap returns PNG bytes, skips Mapbox without a token and reports fail
   assert.equal(stub.mock.callCount(), 2);
 });
 
-test('an order map shows the rider only while the order is on its way', async t => {
-  const one = t.mock.method(db, 'one', async () => row());
-  t.mock.method(maps, 'computeRoute', async () => ({ coordinates: [restaurant, home] }));
-  const draw = t.mock.method(maps, 'staticMap', async () => 'png');
-  assert.equal(await orders.mapImage({ id: 5, role: 'rider' }, 9, { width: 400, height: 200 }), 'png');
-  const sent = draw.mock.calls[0].arguments[0];
-  assert.deepEqual(sent.markers.map(marker => marker.icon), ['restaurant', 'home', 'bicycle']);
-  assert.deepEqual(sent.line, [restaurant, home]);
-  assert.equal(sent.width, 400);
+// Route tests need the Auth + Firestore emulators:
+//   npx firebase emulators:exec --only auth,firestore --project foodmind-d01fc "node --test apps/api/test/order-map.test.js"
+describe('GET /api/v1/maps/orders/:id (emulators)', { skip: EMULATOR_SKIP }, () => {
+  async function setup(t) {
+    const call = await startApi(t);
+    const customer = await signUp(call, 'customer', 'Cara Customer');
+    const partner = await signUp(call, 'partner', 'Pat Partner');
+    const w = await seedVenue({ partner, customer });
+    const { order } = (await call('/orders', { method: 'POST', token: customer.token, body: checkoutBody(w) })).json;
+    return { call, customer, partner, order };
+  }
 
-  one.mock.mockImplementation(async () => row({ status: 'delivered' }));
-  await orders.mapImage({ id: 3, role: 'customer' }, 9, {});
-  assert.deepEqual(draw.mock.calls[1].arguments[0].markers.map(marker => marker.icon), ['restaurant', 'home']);
-  assert.deepEqual(draw.mock.calls[1].arguments[0].line, []);
+  it('needs a signed-in participant and a valid size', async t => {
+    const { call, customer, partner, order } = await setup(t);
+    const rider = await signUp(call, 'rider', 'Not on this order');
+    const other = await signUp(call, 'customer', 'Other');
+    t.mock.method(maps, 'staticMap', async () => Buffer.from('png'));
+    assert.equal((await call(`/maps/orders/${order.id}`)).status, 401);
+    assert.equal((await call(`/maps/orders/${order.id}`, { token: other.token })).status, 403);
+    assert.equal((await call(`/maps/orders/${order.id}`, { token: rider.token })).status, 403);
+    assert.equal((await call(`/maps/orders/${order.id}?width=5000`, { token: partner.token })).status, 400);
+    assert.equal((await call('/maps/orders/missing', { token: customer.token })).status, 404);
+  });
 
-  await assert.rejects(orders.mapImage({ id: 99, role: 'customer' }, 9, {}), error => error.status === 403);
-});
+  it('returns a PNG to the customer and the partner, drawing restaurant and home', async t => {
+    const { call, customer, partner, order } = await setup(t);
+    withToken(t, 'test-token');
+    const route = t.mock.method(maps, 'computeRoute', async () => ({ coordinates: [restaurant, home] }));
+    const draw = t.mock.method(maps, 'staticMap', async () => Buffer.from('png'));
+    for (const user of [customer, partner]) {
+      const response = await call(`/maps/orders/${order.id}?width=400&height=200`, { token: user.token });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'image/png');
+      assert.equal(response.body.toString(), 'png');
+    }
+    const sent = draw.mock.calls[0].arguments[0];
+    assert.deepEqual(sent.markers.map(marker => marker.icon), ['restaurant', 'home']);
+    assert.deepEqual(sent.markers.map(({ lat, lng }) => ({ lat, lng })), [restaurant, home]);
+    assert.deepEqual(sent.line, [restaurant, home]);
+    assert.equal(sent.width, 400);
+    assert.deepEqual(route.mock.calls[0].arguments, [restaurant, home]);
+  });
 
-test('GET /api/v1/maps/orders/:id needs a signed-in user and returns a PNG', async t => {
-  t.mock.method(db, 'one', async () => row());
-  t.mock.method(maps, 'computeRoute', async () => null);
-  t.mock.method(maps, 'staticMap', async ({ width }) => (width === 999 ? null : Buffer.from('png')));
-  const server = http.createServer(app);
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  const base = `http://127.0.0.1:${server.address().port}/api/v1/maps/orders/9`;
-  const as = user => ({ headers: { Authorization: `Bearer ${signAccess(user)}` } });
+  it('shows the rider only while the order is on its way', async t => {
+    const { call, customer, order } = await setup(t);
+    const { adminDb } = require('../src/firebase');
+    t.mock.method(maps, 'computeRoute', async () => null);
+    const draw = t.mock.method(maps, 'staticMap', async () => Buffer.from('png'));
+    await adminDb().doc(`orders/${order.id}`).update({ status: 'picked_up', riderId: 'rider-x' });
+    await adminDb().doc(`deliveryLocations/${order.id}`).set({ orderId: order.id, customerId: customer.uid, riderId: 'rider-x', lat: 31.5, lng: 74.3, updatedAt: new Date() });
+    await call(`/maps/orders/${order.id}`, { token: customer.token });
+    assert.deepEqual(draw.mock.calls[0].arguments[0].markers.map(marker => marker.icon), ['restaurant', 'home', 'bicycle']);
+    assert.deepEqual(draw.mock.calls[0].arguments[0].line, []);
 
-  assert.equal((await httpFetch(base)).status, 401);
-  const ok = await httpFetch(`${base}?width=400&height=200`, as({ id: 4, role: 'partner', email: 'p@food.com' }));
-  assert.equal(ok.status, 200);
-  assert.equal(ok.headers.get('content-type'), 'image/png');
-  assert.equal(Buffer.from(await ok.arrayBuffer()).toString(), 'png');
-  assert.equal((await httpFetch(`${base}?width=5000`, as({ id: 4, role: 'partner' }))).status, 400);
-  assert.equal((await httpFetch(`${base}?width=999`, as({ id: 3, role: 'customer' }))).status, 404);
-  assert.equal((await httpFetch(base, as({ id: 77, role: 'rider' }))).status, 403);
+    await adminDb().doc(`orders/${order.id}`).update({ status: 'delivered' });
+    await call(`/maps/orders/${order.id}`, { token: customer.token });
+    assert.deepEqual(draw.mock.calls[1].arguments[0].markers.map(marker => marker.icon), ['restaurant', 'home']);
+  });
+
+  it('answers 404 MAP_UNAVAILABLE when Mapbox is not configured', async t => {
+    const { call, customer, order } = await setup(t);
+    withToken(t, '');
+    const missing = await call(`/maps/orders/${order.id}`, { token: customer.token });
+    assert.equal(missing.status, 404);
+    assert.equal(missing.json.code, 'MAP_UNAVAILABLE');
+  });
 });

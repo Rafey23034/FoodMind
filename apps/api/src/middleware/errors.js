@@ -14,6 +14,7 @@ function errorHandler(error, req, res, next) {
 
   res.status(status).json({
     error: message,
+    ...(error.status && typeof error.code === 'string' ? { code: error.code } : {}),
     ...(error.details ? { details: error.details } : {}),
   });
 }

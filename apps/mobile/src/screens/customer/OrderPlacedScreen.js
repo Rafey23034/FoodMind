@@ -6,14 +6,16 @@ import AppText from '../../components/AppText';
 import AppButton from '../../components/AppButton';
 import ScreenLayout from '../../components/customer/ScreenLayout';
 import { BillRow, EmptyState, ui } from '../../components/customer/ui';
-import { formatPrice, restaurant } from '../../data/catalog';
+import { formatPrice } from '../../data/catalog';
 import { routes } from '../../navigation/routes';
 import { selectMyOrder } from '../../redux/ordersSlice';
+import { selectRestaurantById } from '../../redux/menuSlice';
 import { plural } from '../../utils/format';
 import { COLORS } from '../../theme/colors';
 
 export default function OrderPlacedScreen({ navigation, route }) {
   const order = useSelector(state => selectMyOrder(state, route.params?.orderId));
+  const venue = useSelector(state => selectRestaurantById(state, order?.restaurantId ?? order?.items?.[0]?.restaurantId));
   return <ScreenLayout navigation={navigation} title="Order confirmed!"
     footer={<><AppButton title="Track My Order →" disabled={!order} onPress={() => navigation.replace(routes.TRACK_ORDER, { orderId: order.id })} />
       <AppButton title="Back to Home" variant="outline" onPress={() => openHome(navigation)} /></>}>
@@ -26,7 +28,7 @@ export default function OrderPlacedScreen({ navigation, route }) {
         <View style={ui.line} />
         <BillRow label="Restaurant" value={order.restaurant} />
         <BillRow label="Items" value={plural(order.items.reduce((n, item) => n + item.quantity, 0), 'item')} />
-        <BillRow label="Estimated arrival" value={restaurant.time} />
+        <BillRow label="Typical prep time" value={venue?.time || 'Not available'} />
         <View style={ui.line} />
         <BillRow label="Total amount" value={formatPrice(order.total)} bold />
         <AppText variant="caption" color={COLORS.textSecondary} style={styles.right}>Cash on delivery</AppText>

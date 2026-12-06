@@ -93,7 +93,7 @@ function cleanResult(parsed, menu) {
 
 async function getChatReply({ menu, prompt, history }, options) {
   const parsed = await generateJson(buildGeminiRequest({ menu, prompt, history }), options);
-  return cleanResult(parsed, menu);
+  return { ...cleanResult(parsed, menu), source: 'gemini' };
 }
 
 module.exports = { buildGeminiRequest, cleanResult, getChatReply };
