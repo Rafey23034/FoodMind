@@ -48,7 +48,9 @@ export function RiderJobs({ route }) {
   if (filter === 'Under 3 km') samples = samples.filter(item => item.distanceKm < 3);
   if (filter === 'Highest fee') samples = [...samples].sort((a,b) => b.deliveryFee - a.deliveryFee);
   return <>
-    <section className="fw-panel fw-row fw-between"><div><span className="fw-kicker">AVAILABILITY</span><h2>{rider.online ? 'You are online' : 'You are offline'}</h2>
+    <header className="fw-page-head"><div><span className="fw-kicker">RIDER PORTAL</span><h1 className="fw-page-title">Delivery Jobs</h1><p className="fw-muted">Go online to receive delivery offers near you.</p></div></header>
+    <section className={'fw-panel fw-rider-status' + (rider.online ? ' is-online' : '')}><div><span className="fw-kicker">AVAILABILITY</span><h2>{rider.online ? 'You are online' : 'You are offline'}</h2>
+      <p className="fw-muted">{rider.online ? 'Offers are being matched to your route.' : 'Turn availability on to start receiving offers.'}</p>
       {signedIn && <span className="fw-badge">{live ? '● Live updates on' : 'Reconnecting… checking every 10 seconds'}</span>}</div>
       <button className={rider.online ? 'fw-button' : 'fw-primary'} disabled={busy} onClick={async () => {
         setBusy(true); setError('');
@@ -60,10 +62,11 @@ export function RiderJobs({ route }) {
     <div className="fw-split fw-seven-five fw-rider-work">
       <section className="fw-panel"><h2>{id ? 'Delivery Offer' : 'Delivery Jobs'}</h2>
         {active && <div className="fw-record"><span className="fw-badge">Active Delivery</span><p>{active.restaurant} → {active.customer}</p><Link className="fw-button fw-primary" to={`/rider/deliveries/${encodeURIComponent(active.id)}`}>Resume Delivery</Link></div>}
-        {current ? <article><span className="fw-kicker">NEW DELIVERY OFFER</span><h3>{offer.restaurantName}</h3><p>{offer.restaurantAddress || 'Pickup at the restaurant'}</p>
-          {remaining === 0 ? <p role="status">This offer has expired.</p> : remaining !== null && <p>Expires in {remaining}s</p>}
-          <div className="fw-row"><button className="fw-primary" disabled={busy || !rider.online || Boolean(active) || remaining === 0} onClick={() => respond('accept')}>Accept</button><button disabled={busy || !rider.online || Boolean(active) || remaining === 0} onClick={() => respond('decline')}>Decline</button></div>
-          {!id && <Link to={`/rider/offers/${encodeURIComponent(offer.id)}`}>View offer</Link>}
+        {current ? <article className="fw-offer-card"><div className="fw-row fw-between"><span className="fw-kicker">NEW DELIVERY OFFER</span>{remaining !== null && <span className="fw-badge">{remaining === 0 ? 'Expired' : `${remaining}s left`}</span>}</div>
+          <h2>{offer.restaurantName}</h2><p className="fw-muted">{offer.restaurantAddress || 'Pickup at the restaurant'}</p>
+          <div className="fw-row fw-offer-meta"><span className="fw-pill">{offer.distanceKm} km</span>{offer.deliveryFee != null && <span className="fw-pill">{formatPrice(offer.deliveryFee)}</span>}</div>
+          {remaining === 0 && <p role="status">This offer has expired.</p>}
+          <div className="fw-row fw-offer-actions"><button className="fw-primary" disabled={busy || !rider.online || Boolean(active) || remaining === 0} onClick={() => respond('accept')}>Accept Offer</button><button disabled={busy || !rider.online || Boolean(active) || remaining === 0} onClick={() => respond('decline')}>Decline</button>{!id && <Link to={`/rider/offers/${encodeURIComponent(offer.id)}`}>View offer</Link>}</div>
         </article> : id ? <p>Offer unavailable or expired. <Link to="/rider/jobs">Return to Jobs</Link></p> : signedIn ? (!active && <p>{rider.online ? 'Waiting for an offer.' : 'Go online to receive delivery offers.'}</p>) : rider.online ? <>
           <p>Example delivery offers</p><label>Filter offers<select value={filter} onChange={e => setFilter(e.target.value)}>{['All','Under 3 km','Highest fee'].map(value => <option key={value}>{value}</option>)}</select></label>
           {samples.map(sample => <div className="fw-record fw-row fw-between" key={sample.id}><Link to={`/rider/offers/${encodeURIComponent(sample.id)}`}>{sample.restaurant}</Link><span>{sample.distanceKm} km · {formatPrice(sample.deliveryFee)}</span></div>)}
@@ -113,6 +116,7 @@ export function RiderEarnings() {
     { key: 'earnings', label: 'Earnings', value: row => formatPrice(row.earnings), sortValue: row => row.earnings },
   ];
   return <>
+    <header className="fw-page-head"><div><span className="fw-kicker">RIDER PORTAL</span><h1 className="fw-page-title">Earnings</h1><p className="fw-muted">Track your completed deliveries and payouts.</p></div></header>
     <div className="fw-toolbar fw-row"><button aria-pressed={!last} onClick={() => change({ period: '' })}>This Week</button><button aria-pressed={last} onClick={() => change({ period: 'last' })}>Last Week</button><Link to="/rider/history">Delivery History</Link></div>
     <div className="fw-stat-grid">{[[sample ? 'Example earnings' : 'Earnings', formatPrice(sum(real) + (sample?.weekTotal || 0))], ['Completed deliveries', real.length + (sample?.jobCount || 0)], ['Today', formatPrice(sum(deliveries.filter(item => !item.isDemo && new Date(item.completedAt).toDateString() === today.toDateString()))) ]].map(([label,value]) => <section className="fw-panel" key={label}><h3>{label}</h3><strong>{value}</strong></section>)}</div>
     {sample && <p className="fw-notice">Sample earnings and deliveries are included for this demo account.</p>}

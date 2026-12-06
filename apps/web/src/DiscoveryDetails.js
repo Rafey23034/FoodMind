@@ -31,15 +31,21 @@ export function DishPage({ route }) {
   if (!dish) return <section className="fw-panel"><h2>Dish not found</h2><Link to={`${base}/home`}>Browse menu</Link></section>;
   const photo = getFoodPhoto(dish);
   const picture = <Image accessibilityLabel={dish.name} resizeMode="contain" source={photo} style={{ width: '100%', height: 320 }} />;
-  return <div className="fw-split fw-seven-five">
-    <section className="fw-panel">{photo ? <button className="fw-zoom" aria-label={`Zoom ${dish.name} photo`} onClick={() => setZoom(true)}>{picture}</button> : <p>{dish.symbol}</p>}</section>
-    <section className="fw-panel"><p>{dish.bestseller ? 'BESTSELLER' : dish.recommended ? 'FOODMIND PICK' : dish.category}</p><h2>{dish.name}</h2><p>{restaurant.name} · ★ {ratingLabel(dish)}</p><p>{dish.description}</p>
-      <button aria-pressed={favorite} onClick={() => dispatch(toggleFavorite({ userKey: userKey(user), dishId: dish.id }))}>{favorite ? 'Remove from favourites' : 'Save to favourites'}</button>
+  return <div className="fw-split fw-seven-five fw-dish-page">
+    <section className="fw-panel fw-dish-hero">{photo ? <button className="fw-zoom" aria-label={`Zoom ${dish.name} photo`} onClick={() => setZoom(true)}>{picture}</button> : <p>{dish.symbol}</p>}</section>
+    <section className="fw-panel fw-dish-panel">
+      <div className="fw-row fw-between"><span className="fw-kicker">{dish.bestseller ? 'BESTSELLER' : dish.recommended ? 'FOODMIND PICK' : dish.category}</span>{dish.rating ? <span className="fw-badge">★ {ratingLabel(dish)}</span> : null}</div>
+      <h1 className="fw-page-title">{dish.name}</h1>
+      <p className="fw-muted">{restaurant.name} · {dish.category}</p>
+      <p>{dish.description}</p>
+      {dish.tags?.length ? <div className="fw-row fw-tag-row">{dish.tags.map(tag => <span key={tag} className="fw-pill">{tag}</span>)}</div> : null}
+      <div className="fw-row fw-between fw-dish-price"><div><span className="fw-muted">Price</span><strong>{formatPrice(dish.price)}</strong></div>
+        <button className="fw-pill" aria-pressed={favorite} onClick={() => dispatch(toggleFavorite({ userKey: userKey(user), dishId: dish.id }))}>{favorite ? 'Saved to favourites' : 'Save to favourites'}</button></div>
       {unavailable ? <p>Currently unavailable</p> : <form className="fw-form" onSubmit={event => {
         event.preventDefault(); dispatch(addItem(makeCartItem(dish, Number(quantity), extra))); setMessage(`${quantity} × ${dish.name} added to cart`);
       }}><h3>Customize</h3>{dish.tags?.includes('chicken') ? <label className="fw-toggle"><input type="checkbox" checked={extra} onChange={event => setExtra(event.target.checked)} />Extra Chicken · + {formatPrice(pricing.extraChicken)}</label> : <p>No customizations available for this dish.</p>}
         <label>Quantity<input type="number" min="1" max="99" required value={quantity} onChange={event => setQuantity(event.target.value)} /></label>
-        <button className="fw-primary">Add to cart · {formatPrice((dish.price + (extra ? pricing.extraChicken : 0)) * Number(quantity))}</button>
+        <button className="fw-primary fw-block">Add to cart · {formatPrice((dish.price + (extra ? pricing.extraChicken : 0)) * Number(quantity))}</button>
       </form>}
       {message && <p role="status">{message} · <Link to={`${base}/cart`}>View cart</Link></p>}
     </section>
@@ -56,12 +62,13 @@ export function ComparePage() {
   const pair = keys.map((key, i) => items.find(item => item.id === params.get(key)) || items[i]);
   if (items.length < 2) return <p>Browse the menu for more dishes to compare.</p>;
   const best = [...pair].sort((a, b) => b.rating - a.rating || a.price - b.price)[0];
-  return <section className="fw-panel"><p>Based on the current menu's price and rating.</p><div className="fw-table-scroll" tabIndex={0} aria-label="Dish comparison"><table>
+  return <><header className="fw-page-head"><div><span className="fw-kicker">COMPARE</span><h1 className="fw-page-title">Compare Dishes</h1><p className="fw-muted">Based on the current menu's price and rating.</p></div></header>
+    <section className="fw-panel fw-compare-panel"><div className="fw-table-scroll" tabIndex={0} aria-label="Dish comparison"><table>
     <thead><tr><th scope="col">Dish</th>{pair.map((dish, i) => <th scope="col" key={keys[i]}><select aria-label={i ? 'Second dish' : 'First dish'} value={dish.id} onChange={event => change({ [keys[i]]: event.target.value })}>
       {items.map(item => <option key={item.id} value={item.id} disabled={pair[1 - i]?.id === item.id}>{item.name}</option>)}
     </select></th>)}</tr></thead>
     <tbody>{[['Customer rating', dish => `${ratingLabel(dish)} ★`], ['Price', dish => formatPrice(dish.price)], ['Category', dish => dish.category]].map(([label, value]) => <tr key={label}><th scope="row">{label}</th>{pair.map((dish, i) => <td key={keys[i]}>{value(dish)}</td>)}</tr>)}</tbody>
-  </table></div><p>Best match: <strong>{best.name}</strong></p><button className="fw-primary" onClick={() => { dispatch(addItem(makeCartItem(best))); go(`${base}/cart`); }}>Add {best.name} · {formatPrice(best.price)}</button></section>;
+  </table></div><div className="fw-row fw-between fw-compare-foot"><p>Best match: <strong>{best.name}</strong></p><button className="fw-primary" onClick={() => { dispatch(addItem(makeCartItem(best))); go(`${base}/cart`); }}>Add {best.name} · {formatPrice(best.price)}</button></div></section></>;
 }
 
 export function ChatPage({ route }) {
@@ -107,9 +114,15 @@ export function ChatPage({ route }) {
       {!busy && <div className="fw-row">{(messages.length ? last?.suggestions || [] : CHAT_STARTERS.map(item => item.text)).map(text => <button key={text} onClick={() => send(text)}>{text}</button>)}</div>}
       <form className="fw-chat-compose" onSubmit={event => { event.preventDefault(); send(input); }}><input aria-label="Message FoodMind AI" placeholder="Describe what you're craving" maxLength={200} value={input} onChange={event => setInput(event.target.value)} /><button disabled={busy || !input.trim()} className="fw-primary">Send</button></form><small>FoodMind AI can make mistakes.</small>
     </section>
-    <section className="fw-panel fw-ai-match"><span className="fw-kicker">FOODMIND AI</span><h2>{result?.title || 'Recommendations'}</h2>
-      {!picks.length && <p>{result ? 'No matching dishes.' : 'Ask FoodMind AI to find your next meal.'}</p>}
-      {picks.slice(0, expanded ? picks.length : 4).map(({ dish, reason }) => <div className="fw-record" key={dish.id}><Link to={`${base}/dishes/${esc(dish.id)}`}>{dish.name}</Link> · {formatPrice(dish.price)}<p>{reason}</p></div>)}
+    <section className="fw-panel fw-ai-match"><div className="fw-row fw-between"><span className="fw-kicker">FOODMIND AI</span>{picks[0] && <span className="fw-badge">Top Match</span>}</div>
+      {!picks.length && <><h2>Recommendations</h2><p>{result ? 'No matching dishes.' : 'Ask FoodMind AI to find your next meal.'}</p></>}
+      {picks[0] && <article className="fw-ai-top">
+        <div className="fw-row fw-between"><span className="fw-badge fw-badge-accent">{result?.title || 'Top Match'}</span><strong className="fw-ai-price">{formatPrice(picks[0].dish.price)}</strong></div>
+        <Link className="fw-ai-top-name" to={`${base}/dishes/${esc(picks[0].dish.id)}`}>{picks[0].dish.name}</Link>
+        <p className="fw-muted">{picks[0].reason}</p>
+        <div className="fw-row fw-between"><Link to={`${base}/dishes/${esc(picks[0].dish.id)}`}>View dish</Link><button className="fw-primary" onClick={() => dispatch(addItem(makeCartItem(picks[0].dish)))}>Add to Cart • {formatPrice(picks[0].dish.price)}</button></div>
+      </article>}
+      {picks.slice(1, expanded ? picks.length : 4).map(({ dish, reason }) => <div className="fw-record fw-ai-result" key={dish.id}><div className="fw-row fw-between"><Link to={`${base}/dishes/${esc(dish.id)}`}>{dish.name}</Link><strong>{formatPrice(dish.price)}</strong></div><p className="fw-muted">{reason}</p></div>)}
       <div className="fw-row">{picks.length > 4 && <button onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'Show more'}</button>}{picks.length > 1 && <Link to={`${base}/compare?left=${esc(picks[0].dish.id)}&right=${esc(picks[1].dish.id)}`}>Compare Dishes</Link>}</div>
     </section>
   </div>;

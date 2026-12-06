@@ -30,6 +30,7 @@ import { ChatPage, DishPage, ComparePage } from './DiscoveryDetails';
 import MenuEditor from './MenuEditor';
 import { Image } from 'react-native';
 import { restaurantPhotos } from '@foodmind/mobile/src/data/restaurantPhotos';
+import { getFoodPhoto } from '@foodmind/mobile/src/data/foodPhotos';
 import { RiderJobs, RiderAccount, RiderEarnings, DeliverySummary } from './RiderWorkspace';
 import { RiderRequestDetailsScreen } from '@foodmind/mobile/src/screens/rider/RiderWorkScreens';
 
@@ -66,30 +67,41 @@ function Browse({ route }) {
   const selected = params.get('category');
   const showVenue = route.name !== 'RestaurantDetail' && kind !== 'Dishes' && contains(q, restaurant.name, restaurant.cuisine);
   const matches = (kind === 'Restaurants' ? [] : searchDishes(items, q)).filter(dish => (!selected || dish.category === selected) && (kind !== '4.5+' || dish.rating >= 4.5));
-  const dishes = home && !selected && !q ? matches.filter(dish => dish.recommended) : matches;
+  const recommended = matches.filter(dish => dish.recommended);
+  const dishes = home && !selected && !q ? (recommended.length ? recommended : matches).slice(0, 4) : matches;
   const dishLink = dish => `${base}/dishes/${safeId(dish.id)}`;
   const selectedDish = dishes.find(dish => dish.id === params.get('dish')) || dishes[0];
   return <>
-    <div className="fw-panel fw-row fw-between">
+    {!home && <header className="fw-page-head"><div><span className="fw-kicker">{venue ? 'RESTAURANT' : 'DISCOVER'}</span><h1 className="fw-page-title">{venue ? restaurant.name : 'Search Dishes'}</h1><p className="fw-muted">{venue ? `${restaurant.cuisine} · ${restaurant.time} · ★ ${restaurant.rating}` : 'Find dishes by name, category, or craving.'}</p></div></header>}
+    <div className={home ? 'fw-home-location fw-row fw-between' : 'fw-panel fw-row fw-between'}>
       <span>Deliver to <strong>{address ? `${address.label} · ${address.city}` : 'Choose an address'}</strong></span>
-      <div className="fw-row"><Link to={`${base}/account/addresses`}>Change delivery address</Link><Link to={`${base}/ai${q ? `?prompt=${safeId(q)}` : ''}`}>Ask FoodMind AI</Link></div>
+      <div className="fw-row"><Link to={`${base}/account/addresses`}>Change delivery address</Link>{!home && <Link to={`${base}/ai${q ? `?prompt=${safeId(q)}` : ''}`}>Ask FoodMind AI</Link>}</div>
     </div>
     {!online && <p className="fw-notice">{restaurant.name} is closed right now. You can browse the menu; ordering opens when the restaurant is back online.</p>}
-    {home && <section className="fw-panel fw-split fw-hero"><div><span className="fw-kicker">FOODMIND AI</span><h2>Craving something specific?</h2><p>Describe what you’re craving and explore recommendations from the menu.</p><form className="fw-chat-compose" onSubmit={event => { event.preventDefault(); go(`${base}/ai${craving.trim() ? `?prompt=${safeId(craving.trim())}` : ''}`); }}><input aria-label="Describe your craving" value={craving} onChange={event => setCraving(event.target.value)} placeholder="What are you craving?"/><button className="fw-primary">Ask FoodMind AI</button></form></div><Image source={restaurantPhotos[restaurant.image]} style={{ width: '100%', height: 200 }} accessibilityLabel={restaurant.name}/></section>}
-    {route.name === 'RestaurantDetail' && <section className="fw-panel"><h2>{restaurant.name}</h2><p>{restaurant.cuisine} · {restaurant.time} · ★ {restaurant.rating}</p><p>{restaurant.description}</p></section>}
+    {home && <section className="fw-panel fw-split fw-seven-five fw-hero fw-home-hero"><div><span className="fw-kicker">FOODMIND AI · INSTANT PAIRING</span><h2>Craving something specific?</h2><p>Describe your mood, budget, or dietary goals and let FoodMind curate your ideal meal.</p><form className="fw-chat-compose" onSubmit={event => { event.preventDefault(); go(`${base}/ai${craving.trim() ? `?prompt=${safeId(craving.trim())}` : ''}`); }}><input aria-label="Describe your craving" value={craving} onChange={event => setCraving(event.target.value)} placeholder="Creamy chicken pasta under Rs. 1,200"/><button className="fw-primary">Ask AI</button></form></div><div className="fw-home-hero-image"><Image source={restaurantPhotos[restaurant.image]} resizeMode="cover" style={{ width: '100%', height: 223 }} accessibilityLabel={restaurant.name}/></div></section>}
+    {route.name === 'RestaurantDetail' && <section className="fw-panel"><p>{restaurant.description}</p></section>}
     {home && <div className="fw-row fw-toolbar">{['All',...categories].map(category => <button key={category} aria-pressed={(selected || 'All') === category} onClick={() => change({category: category === 'All' ? '' : category})}>{category}</button>)}</div>}
     <div className={home ? '' : venue ? 'fw-split fw-seven-five' : 'fw-filter-layout'}>
       {!home && !venue && <FilterPanel fields={[searchField, { key: 'category', label: 'Category', options: categories }, { key: 'kind', label: 'Show', options: ['Dishes', 'Restaurants', '4.5+'] }]} />}
       <div>
-        {showVenue && <div className="fw-panel fw-row fw-between"><div><strong>{restaurant.name}</strong><br />{restaurant.cuisine} · ★ {restaurant.rating} · {restaurant.time}</div><Link to={`${base}/restaurants/${safeId(restaurant.id)}`}>Open restaurant</Link></div>}
         <div className="fw-row fw-between"><h2>{venue ? 'Explore Menu' : home ? 'Recommended for you' : 'Dishes'}</h2>{home && <Link to={`${base}/search`}>See all</Link>}</div>
-        <div className={venue ? 'fw-menu-list' : 'fw-card-grid'}>{dishes.map(dish => <article key={dish.id} className="fw-panel fw-dish">
+        <div className={venue ? 'fw-menu-list' : home ? 'fw-home-grid' : 'fw-card-grid'}>{dishes.map(dish => home ? (
+          <article key={dish.id} className="fw-home-card">
+            <Link className="fw-home-card-image" aria-label={`Open ${dish.name}`} to={dishLink(dish)}>{getFoodPhoto(dish) ? <Image source={getFoodPhoto(dish)} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} /> : <FoodThumbnail dishId={dish.id} symbol={dish.symbol} size={112} />}</Link>
+            <div className="fw-home-card-body">
+              <Link className="fw-home-card-name" to={dishLink(dish)}>{dish.name}</Link>
+              <div className="fw-home-card-meta">{restaurant.name} · {dish.rating ? `★ ${dish.rating}` : 'New'}</div>
+              <div className="fw-row fw-between fw-home-card-foot"><strong>{money(dish.price)}</strong>{!preview && <button className="fw-primary fw-dish-add" onClick={() => { dispatch(addItem(makeCartItem(dish))); announce(`${dish.name} added to cart`); }}>Add</button>}</div>
+            </div>
+          </article>
+        ) : <article key={dish.id} className="fw-panel fw-dish">
           <Link aria-label={`Open ${dish.name}`} to={dishLink(dish)}><FoodThumbnail dishId={dish.id} symbol={dish.symbol} size={venue ? 80 : 112} /></Link>
           <div>{venue ? <button type="button" aria-pressed={selectedDish?.id === dish.id} onClick={() => change({dish:dish.id})}>{dish.name}</button> : <Link to={dishLink(dish)}>{dish.name}</Link>}{venue && <p>{dish.description}</p>}<div className="fw-row fw-between"><strong>{money(dish.price)}</strong><span>{dish.rating ? `★ ${dish.rating}` : 'New'}</span></div></div>
           {!preview && <button className="fw-secondary-action" onClick={() => { dispatch(addItem(makeCartItem(dish))); announce(`${dish.name} added to cart`); }}>Add to cart</button>}
         </article>)}</div>
         {!showVenue && !dishes.length && <div className="fw-panel"><h3>No matching dishes</h3><p>Try another search or category.</p><Link to={`${base}/ai?prompt=${safeId(q)}`}>Ask FoodMind AI</Link></div>}
         <p role="status">{message && <>{message} · <Link to={`${base}/cart`}>View cart</Link></>}</p>
+        {showVenue && <div className="fw-panel fw-row fw-between"><div><strong>{restaurant.name}</strong><br />{restaurant.cuisine} · ★ {restaurant.rating} · {restaurant.time}</div><Link to={`${base}/restaurants/${safeId(restaurant.id)}`}>Open restaurant</Link></div>}
       </div>
       {venue && selectedDish && <aside className="fw-panel fw-sticky"><FoodThumbnail dishId={selectedDish.id} symbol={selectedDish.symbol} size={160}/><h2>{selectedDish.name}</h2><p>{selectedDish.description}</p><p>{money(selectedDish.price)}</p><Link className="fw-button fw-primary" to={dishLink(selectedDish)}>Customize and add to cart</Link></aside>}
     </div>
@@ -104,20 +116,32 @@ function CartPage() {
   const lines = useSelector(selectCartLines);
   const online = useSelector(selectRestaurantOnline);
   const bill = useSelector(selectBill);
+  const address = useSelector(selectDeliveryAddress);
   const dispatch = useDispatch();
   const { go, path } = useBrowser();
   const base = path.startsWith('/partner/preview') ? '/partner/preview' : '';
+  const [instruction, setInstruction] = useState('');
   const remove = line => confirmAction({ title: `Remove ${line.name}?`, confirmLabel: 'Remove', onConfirm: () => dispatch(removeItem(line.id)) });
-  return !lines.length ? <section className="fw-panel"><h2>Your cart is empty</h2><Link to={`${base}/home`}>Browse menu</Link></section> : <div className="fw-split">
-    <section className="fw-panel"><div className="fw-row fw-between"><h2>{restaurant.name}</h2><button onClick={() => confirmAction({ title: 'Clear your cart?', confirmLabel: 'Clear cart', onConfirm: () => dispatch(clearCart()) })}>Clear cart</button></div>
-      {lines.map(line => <div className="fw-row fw-between fw-record" key={line.id}>
-        <div className="fw-row"><FoodThumbnail dishId={line.dishId || line.id} symbol={line.symbol} size={64}/><div><strong>{line.name}</strong><br />{line.option || line.subtitle} · {line.available ? money(line.price) : 'Unavailable'}</div></div>
-        <div className="fw-row">{line.available && <><button aria-label={`Decrease ${line.name}`} onClick={() => line.quantity <= 1 ? remove(line) : dispatch(changeQuantity({ id: line.id, amount: -1 }))}>−</button><span>{line.quantity}</span><button aria-label={`Increase ${line.name}`} disabled={line.quantity >= 99} onClick={() => dispatch(changeQuantity({ id: line.id, amount: 1 }))}>+</button></>}<button onClick={() => remove(line)}>Remove</button></div>
-      </div>)}<Link to={`${base}/home`}>+ Add more dishes</Link>
-    </section><section className="fw-panel fw-sticky"><h2>Bill summary</h2><Bill bill={bill} />
-      {!online && <p>Your cart is saved. You can check out when the restaurant is back online.</p>}
-      <button className="fw-primary" disabled={!online || lines.some(line => !line.available) || !bill.subtotal} onClick={() => go(`${base}/checkout`)}>Checkout →</button>
+  const instructions = ['Leave at doorstep', 'Call on arrival', 'Do not ring bell'];
+  return !lines.length ? <section className="fw-panel"><h2>Your cart is empty</h2><Link to={`${base}/home`}>Browse menu</Link></section> : <div className="fw-checkout-grid">
+    <section className="fw-panel fw-cart-main">
+      <div className="fw-row fw-between fw-cart-head"><div><h2>Your Cart · {restaurant.name}</h2><p className="fw-muted">{address ? `${address.city} • ${restaurant.time} • ${lines.length} item${lines.length === 1 ? '' : 's'} added` : 'Choose a delivery address'}</p></div>
+        <div className="fw-row"><Link to={`${base}/home`}>Add more items</Link><button onClick={() => confirmAction({ title: 'Clear your cart?', confirmLabel: 'Clear cart', onConfirm: () => dispatch(clearCart()) })}>Clear cart</button></div></div>
+      <div className="fw-cart-lines">{lines.map(line => <div className="fw-cart-line" key={line.id}>
+        <FoodThumbnail dishId={line.dishId || line.id} symbol={line.symbol} size={56}/>
+        <div className="fw-cart-line-info"><strong>{line.name}</strong><span className="fw-muted">{line.option || line.subtitle || 'Standard'}{line.rating ? ` • ★ ${line.rating}` : ''}</span></div>
+        <div className="fw-stepper">{line.available ? <><button aria-label={`Decrease ${line.name}`} onClick={() => line.quantity <= 1 ? remove(line) : dispatch(changeQuantity({ id: line.id, amount: -1 }))}>−</button><span>{line.quantity}</span><button aria-label={`Increase ${line.name}`} disabled={line.quantity >= 99} onClick={() => dispatch(changeQuantity({ id: line.id, amount: 1 }))}>+</button></> : <span className="fw-muted">Unavailable</span>}</div>
+        <div className="fw-cart-line-price">{line.available ? money(line.quantity * line.price) : '—'}</div>
+        <button className="fw-icon-button" aria-label={`Remove ${line.name}`} onClick={() => remove(line)}>×</button>
+      </div>)}</div>
+      <div className="fw-cart-instructions"><h3>Delivery Instructions (Optional)</h3><div className="fw-row">{instructions.map(label => <button key={label} type="button" className="fw-pill" aria-pressed={instruction === label} onClick={() => setInstruction(instruction === label ? '' : label)}>{label}</button>)}</div></div>
     </section>
+    <aside className="fw-panel fw-sticky fw-bill-rail">
+      <h2>Bill Summary</h2>
+      <Bill bill={bill} />
+      {!online && <p>Your cart is saved. You can check out when the restaurant is back online.</p>}
+      <button className="fw-primary fw-block" disabled={!online || lines.some(line => !line.available) || !bill.subtotal} onClick={() => go(`${base}/checkout`)}>Proceed to Checkout • {money(bill.cartTotal)}</button>
+    </aside>
   </div>;
 }
 
@@ -141,14 +165,22 @@ function CheckoutPage() {
     } catch { setError('Could not place your order. Please try again.'); }
     finally { setBusy(false); }
   }
-  return <form onSubmit={place} className="fw-split">
-    <div><section className="fw-panel"><h2>Delivering to</h2><p>{address ? `${address.label} · ${address.street}, ${address.city}` : 'No address selected'}</p><Link to={`${base}/account/addresses${address ? '' : '/new'}?from=checkout`}>{address ? 'Change' : 'Add address'}</Link></section>
-      <section className="fw-panel"><h2>Payment</h2><p>Cash on Delivery</p><p>Pay when your food arrives.</p></section></div>
-    <section className="fw-panel fw-sticky"><h2>Order summary</h2>
-      {lines.map(line => <div key={line.id} className="fw-row fw-between"><span>{line.quantity} × {line.name}</span><span>{money(line.quantity * line.price)}</span></div>)}
+  return <form onSubmit={place} className="fw-checkout-grid">
+    <div className="fw-checkout-main">
+      <section className="fw-panel"><div className="fw-deliver-card"><div><span className="fw-kicker">DELIVERING TO</span><h2>{address ? `${address.label} • ${address.city}` : 'No address selected'}</h2><p className="fw-muted">{address?.street || 'Add a delivery address to continue'}</p><Link to={`${base}/account/addresses${address ? '' : '/new'}?from=checkout`}>{address ? 'Change address' : 'Add address'}</Link></div>
+        <div className="fw-schedule"><button type="button" className="fw-select-card is-selected"><strong>ASAP</strong><span>{restaurant.time}</span></button><button type="button" className="fw-select-card is-disabled"><strong>Schedule</strong><span>Custom slot</span></button></div></div>
+      </section>
+      <section className="fw-panel"><h2>Payment Method</h2>
+        <div className="fw-payment-grid"><div className="fw-select-card is-selected"><span>Cash on Delivery</span><span className="fw-radio-dot" aria-hidden="true" /></div><div className="fw-select-card is-disabled"><span>Card</span><span className="fw-muted">Coming soon</span></div><div className="fw-select-card is-disabled"><span>EasyPaisa / JazzCash</span><span className="fw-muted">Coming soon</span></div></div>
+        <p className="fw-muted">Pay when your food arrives.</p>
+      </section>
+    </div>
+    <aside className="fw-panel fw-sticky fw-bill-rail"><h2>Order Summary</h2>
+      {lines.map(line => <div key={line.id} className="fw-row fw-between fw-summary-line"><span>{line.quantity} × {line.name}</span><span>{money(line.quantity * line.price)}</span></div>)}
       <Bill bill={bill} />{error && <p role="alert" className="fw-error">{error}</p>}
-      <div className="fw-row"><Link to={`${base}/cart`}>Back to Cart</Link><button className="fw-primary" disabled={busy || !online || !lines.length}>{busy ? 'Placing order…' : 'Place Order'}</button></div>
-    </section>
+      <div className="fw-row fw-between"><Link to={`${base}/cart`}>Back to Cart</Link></div>
+      <button className="fw-primary fw-block" disabled={busy || !online || !lines.length}>{busy ? 'Placing order…' : `Place Order • ${money(bill.cartTotal)}`}</button>
+    </aside>
   </form>;
 }
 
@@ -191,22 +223,34 @@ function OrdersPage({ partner = false, compact = false, overview = false }) {
   const real = source.filter(order => !order.isDemo);
   const completed = real.filter(order => ['picked-up','delivered'].includes(partnerStage(order)));
   const currentOrder = !partner && source.find(order => !isClosedOrder(order));
+  const pipeline = partner && !overview && params.get('view') !== 'table';
+  const filterFields = [searchField, { key: 'status', label: 'Status', options: [...new Set(visibleSource.map(status))] }, ...dateFields];
+  const filterCount = filterFields.filter(field => params.get(field.key)).length;
   return <>
-    {currentOrder && <section className="fw-panel fw-live-order fw-row fw-between"><div><span className="fw-kicker">LIVE ORDER #{currentOrder.id}</span><h2>{currentOrder.restaurant} · {status(currentOrder)}</h2><p>{orderEtaText(currentOrder, restaurant.time)}</p></div><Link className="fw-button fw-primary" to={`${href(currentOrder)}/track`}>Track Order</Link></section>}
+    {partner && !overview && !compact && <header className="fw-page-head"><div><span className="fw-kicker">KITCHEN OPERATIONS</span><h1 className="fw-page-title">Live Orders</h1><p className="fw-muted">Accept, prepare, and hand off orders in real time.</p></div></header>}
+    {!partner && !overview && !compact && <header className="fw-page-head"><div><span className="fw-kicker">MY ORDERS</span><h1 className="fw-page-title">My Orders</h1><p className="fw-muted">Track live orders and revisit your past favourites.</p></div></header>}
+    {currentOrder && <section className="fw-panel fw-live-order"><div className="fw-row fw-between fw-live-head"><div><span className="fw-kicker">LIVE ORDER #{currentOrder.id}</span><h2>{currentOrder.restaurant} · {status(currentOrder)}</h2><p>{orderEtaText(currentOrder, restaurant.time)}</p></div><Link className="fw-button fw-primary" to={`${href(currentOrder)}/track`}>Track Live Order</Link></div>
+      <div className="fw-order-progress">{['Confirmed', 'Preparing', 'On the way', 'Delivered'].map((label, index) => {
+        const at = { new: 0, preparing: 1, ready: 1, 'picked-up': 2, delivered: 3, rejected: 0 }[partnerStage(currentOrder)] ?? 0;
+        return <div key={label} className={'fw-progress-step' + (index <= at ? ' is-done' : '')}><span className="fw-progress-bar" /><small>{label}</small></div>;
+      })}</div>
+      {currentOrder.rider && <div className="fw-live-rider"><strong>{currentOrder.rider.name}</strong><span>{currentOrder.rider.vehicle} • ★ {currentOrder.rider.rating}</span></div>}
+    </section>}
     {overview && <div className="fw-stat-grid">{[['Orders', real.length], ['Revenue', money(completed.reduce((sum, order) => sum + Number(order.total || 0), 0))], ['Rating', `${restaurant.rating} ★`]].map(([label, value]) => <section key={label} className="fw-panel"><h3>{label}</h3><strong>{value}</strong></section>)}</div>}
-    <div className="fw-filter-layout">
-    <FilterPanel fields={[searchField, { key: 'status', label: 'Status', options: [...new Set(visibleSource.map(status))] }, ...dateFields]} />
-    <div>{overview && <h2>Live Orders</h2>}{partner && <div className="fw-row fw-toolbar"><button onClick={() => dispatch(loadPartnerExamples({ userKey: userKey(user), at: new Date().toISOString(), reset: Boolean(account.demoOrders?.length) }))}>{account.demoOrders?.length ? 'Reset sample orders' : 'Load sample orders'}</button><Link to="/partner/orders">View All Orders</Link></div>}
-      <p role="status">{notice}</p>
+    <div className={pipeline ? 'fw-order-pipeline' : 'fw-filter-layout'}>
+    {!pipeline && <FilterPanel fields={filterFields} />}
+    <div>{overview && <h2>Live Orders</h2>}{partner && (overview || params.get('view') === 'table') && <div className="fw-row fw-toolbar"><button onClick={() => dispatch(loadPartnerExamples({ userKey: userKey(user), at: new Date().toISOString(), reset: Boolean(account.demoOrders?.length) }))}>{account.demoOrders?.length ? 'Reset sample orders' : 'Load sample orders'}</button>{overview && <Link to="/partner/orders">View All Orders</Link>}</div>}
+      {notice && <p role="status">{notice}</p>}
       {partner && !overview && <div className="fw-row fw-toolbar"><button aria-pressed={params.get('view') !== 'table'} onClick={() => change({view:''})}>Live Orders Pipeline</button><button aria-pressed={params.get('view') === 'table'} onClick={() => change({view:'table'})}>All orders table</button></div>}
-      {partner && !overview && params.get('view') !== 'table' ? <>
+      {pipeline ? <>
+        <details className="fw-queue-filters"><summary>Filters{filterCount ? ` (${filterCount} active)` : ''}</summary><FilterPanel fields={filterFields} /></details>
         {error && <p role="alert">{error} <button onClick={() => setAttempt(value => value + 1)}>Retry</button></p>}
         {apiPartner && !allowed && !error ? <p role="status">Loading orders…</p> : <div className="fw-pipeline">{[['new','Incoming'], ['preparing','Preparing'], ['ready','Monitor Pickup']].map(([stage,label], index) => {
           const lane = rows.filter(order => partnerStage(order) === stage);
           return <section key={stage} className="fw-lane" aria-label={label}><div className="fw-row fw-between"><h3>{index + 1}. {label}</h3><span className="fw-badge">{lane.length}</span></div>
             {lane.map(order => <article className="fw-panel" key={order.id}><div className="fw-row fw-between"><Link to={href(order)}>Order #{order.id}</Link><span className="fw-badge">{status(order)}</span></div><p>{order.items.map(item => `${item.name} ×${item.quantity}`).join(', ')}</p><p><strong>{money(order.total)}</strong> · {order.isPaid ? 'Paid' : 'Cash on Delivery'}</p>
               {order.pickupCode && stage === 'ready' && <p>Rider pickup code <strong>{order.pickupCode}</strong></p>}
-              <div className="fw-row">{stage === 'new' ? <><Link className="fw-button" to={`${href(order)}?confirmReject=true`}>Reject</Link><Link className="fw-button fw-primary" to={href(order)}>Review &amp; Accept</Link></> : stage === 'preparing' ? <button className="fw-primary" disabled={busy} onClick={async () => {
+              <div className="fw-row fw-lane-actions">{stage === 'new' ? <><Link className="fw-button" to={`${href(order)}?confirmReject=true`}>Reject</Link><Link className="fw-button fw-primary" to={href(order)}>Review &amp; Accept</Link></> : stage === 'preparing' ? <button className="fw-primary" disabled={busy} onClick={async () => {
                 setBusy(true); try { const ok = await dispatch(transitionPartnerOrder({id:order.id,stage:'ready'})); setNotice(ok ? 'Order marked ready.' : 'Could not mark this order ready.'); } finally { setBusy(false); }
               }}>Mark Ready for Pickup</button> : <Link to={href(order)}>Update Pickup Status</Link>}</div>
             </article>)}{!lane.length && <p>No orders in this stage.</p>}</section>;
@@ -242,9 +286,11 @@ function StoreAvailability() {
 
 function OverviewPage() {
   const account = useSelector(selectPartnerAccount);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
   return <>
-    <div className="fw-panel fw-row fw-between"><div><span className="fw-kicker">PARTNER PORTAL</span><h2>{account.profile.name || restaurant.name}</h2></div>
-    <div className="fw-row"><Link className="fw-button fw-primary" to="/partner/orders">Open Live Orders</Link><Link to="/partner/menu/new">Add Item</Link><Link to="/partner/menu">Manage Menu</Link><Link to="/partner/store">Store</Link><Link to="/partner/preview/home">Customer Experience</Link></div></div>
+    <header className="fw-page-head"><div><span className="fw-kicker">PARTNER PORTAL</span><h1 className="fw-page-title">Good {greeting}, {account.profile.name || restaurant.name}</h1><p className="fw-muted">Here is what is happening in your kitchen today.</p></div>
+      <div className="fw-row fw-page-actions"><Link className="fw-button fw-primary" to="/partner/orders">Open Live Orders</Link><Link to="/partner/menu/new">Add Item</Link><Link to="/partner/menu">Manage Menu</Link><Link to="/partner/store">Store</Link><Link to="/partner/preview/home">Customer Experience</Link></div></header>
     <OrdersPage partner overview /><StoreAvailability />
   </>;
 }
@@ -308,6 +354,7 @@ function MenuPage() {
     for (const row of selection) if (hidden.includes(row.id) === makeAvailable) dispatch(toggleMenuItem(row.id));
   });
   return <>
+    <header className="fw-page-head"><div><span className="fw-kicker">MENU</span><h1 className="fw-page-title">Menu Management</h1><p className="fw-muted">Update prices, availability, and item order.</p></div></header>
     <div className="fw-row fw-toolbar"><Link className="fw-button fw-primary" to="/partner/menu/new">+ Add New Item</Link><button onClick={() => restore(false)} disabled={!past.length}>Undo</button><button onClick={() => restore(true)} disabled={!future.length}>Redo</button><span role="status">{message}</span></div>
     <div className="fw-filter-layout"><FilterPanel fields={[searchField, { key: 'category', label: 'Category', options: categories }, { key: 'availability', label: 'Availability', options: ['Available', 'Hidden'] }]} />
       <DataTable name="Menu" rows={rows} columns={columns} actions={(row, close) => <><Link onClick={close} to={editUrl(row)}>Edit</Link><button onClick={() => { close(); setAvailability([row], status(row) === 'Hidden'); }}>{status(row) === 'Hidden' ? 'Make available' : 'Hide item'}</button></>}
@@ -338,11 +385,23 @@ function AccountPage() {
   const dispatch = useDispatch();
   const { path } = useBrowser();
   const base = path.startsWith('/partner/preview') ? '/partner/preview' : '';
-  return <section className="fw-panel">{profile.photo && <img className="fw-avatar" src={profile.photo} alt="Profile photo" />}
-    <h2>{user.name || 'FoodMind User'}</h2><p>Signed in as <strong>{user.email}</strong></p><p>Payment method: Cash on Delivery</p>
-    <div className="fw-row"><Link to={`${base}/orders`}>{orders.length} Orders</Link><Link to={`${base}/account/reviews`}>{reviews.length} Reviews</Link><Link to={`${base}/account/rewards`}>{points} reward points</Link></div>
-    {!path.startsWith('/partner/preview') && <button onClick={() => confirmLogout(() => dispatch(signOut()))}>Log Out</button>}
-  </section>;
+  const initials = (user.name || 'FM').split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
+  return <div className="fw-split fw-account-split">
+    <section className="fw-panel fw-account-card">
+      <div className="fw-account-head">{profile.photo ? <img className="fw-avatar" src={profile.photo} alt="Profile photo" /> : <span className="fw-avatar fw-avatar-fallback" aria-hidden="true">{initials}</span>}
+        <div><span className="fw-badge">FoodMind Member</span><h2>{user.name || 'FoodMind User'}</h2><p className="fw-muted">{user.email}</p></div>
+      </div>
+      <div className="fw-account-links"><Link to={`${base}/orders`}><strong>{orders.length}</strong> Orders</Link><Link to={`${base}/account/reviews`}><strong>{reviews.length}</strong> Reviews</Link><Link to={`${base}/account/rewards`}><strong>{points}</strong> Points</Link></div>
+      <p className="fw-muted">Payment method: Cash on Delivery</p>
+      <div className="fw-row fw-between"><Link to={`${base}/account/addresses`}>Manage addresses</Link>{!path.startsWith('/partner/preview') && <button onClick={() => confirmLogout(() => dispatch(signOut()))}>Log Out</button>}</div>
+    </section>
+    <section className="fw-panel">
+      <h2>Help & Customer Care</h2>
+      <p className="fw-muted">Need help with an active order, refund, or payment method? Our support team is one tap away.</p>
+      <div className="fw-help-links"><Link to={`${base}/orders`}>Where is my active order?</Link><Link to={`${base}/account/addresses`}>Update my delivery address</Link><Link to={`${base}/account/rewards`}>How do reward points work?</Link><Link to={`${base}/help`}>Contact customer support</Link></div>
+      <Link className="fw-button fw-primary fw-block" to={`${base}/help`}>Start Live Support Chat</Link>
+    </section>
+  </div>;
 }
 
 function AddressEditor({ address, back, savedPath, user }) {
@@ -407,8 +466,9 @@ function History() {
   const href = row => `/rider/deliveries/${safeId(row.id)}/rate`;
   const columns = [column('id', 'Order', row => `#${row.orderId || row.id}`, row => <Link to={href(row)}>#{row.orderId || row.id}</Link>), column('restaurant', 'Restaurant', row => row.restaurant),
     column('status', 'Status', row => row.status), column('date', 'Date', row => date(row.completedAt), null, row => row.completedAt), column('earnings', 'Earnings', row => money(row.earnings), null, row => row.earnings)];
-  return <div className="fw-filter-layout"><FilterPanel fields={[searchField, ...dateFields]} />
-    <DataTable name="Delivery History" columns={columns} rows={rows} initialOrder={{ key: 'date', dir: -1 }} actions={(row, close) => <Link onClick={close} to={href(row)}>Rate This Delivery</Link>} empty="No delivery history." /></div>;
+  return <><header className="fw-page-head"><div><span className="fw-kicker">RIDER PORTAL</span><h1 className="fw-page-title">Delivery History</h1><p className="fw-muted">Every completed delivery and its earnings.</p></div></header>
+    <div className="fw-filter-layout"><FilterPanel fields={[searchField, ...dateFields]} />
+    <DataTable name="Delivery History" columns={columns} rows={rows} initialOrder={{ key: 'date', dir: -1 }} actions={(row, close) => <Link onClick={close} to={href(row)}>Rate This Delivery</Link>} empty="No delivery history." /></div></>;
 }
 
 function ReviewTable({ partner = false }) {
@@ -425,10 +485,14 @@ function ReviewTable({ partner = false }) {
     column('rating', 'Rating', row => `${row.rating} ★`, null, row => row.rating), column('date', 'Date', row => row.dateLabel || date(row.createdAt)),
     column('review', 'Review', row => row.text || 'The customer left a star rating.'), column('tags', 'Tags', row => row.tags?.join(' · ') || '')];
   return <>
-    <section className="fw-panel"><strong>{summary.count} {partner && !actual.length ? 'sample reviews' : 'reviews'}</strong> · {summary.average.toFixed(1)} ★
-      {partner && <div className="fw-row">{summary.distribution.map(item => <span key={item.rating}>{item.rating} ★ · {item.count}</span>)}</div>}
-      {!partner && !source.length && <p>Your first food story awaits. <Link to={`${base}/orders`}>View My Orders</Link></p>}
-    </section>
+    {partner ? <section className="fw-panel fw-review-summary">
+      <div className="fw-review-head"><div><span className="fw-kicker">CUSTOMER FEEDBACK</span><h1 className="fw-page-title">Reviews</h1></div>
+        <div className="fw-review-score"><strong>{summary.average.toFixed(1)}</strong><span>★ · {summary.count} {actual.length ? 'reviews' : 'sample reviews'}</span></div>
+      </div>
+      <div className="fw-rating-pills">{summary.distribution.map(item => <span key={item.rating} className="fw-pill">{item.rating} ★ · {item.count}</span>)}</div>
+    </section> : <section className="fw-panel"><strong>{summary.count} reviews</strong> · {summary.average.toFixed(1)} ★
+      {!source.length && <p>Your first food story awaits. <Link to={`${base}/orders`}>View My Orders</Link></p>}
+    </section>}
     <div className="fw-filter-layout"><FilterPanel fields={[searchField, { key: 'rating', label: 'Rating', options: ['5 ★','4 ★','Low ratings'] }]} />
       <DataTable name="Reviews" columns={columns} rows={rows} actions={partner ? undefined : (row, close) => <Link to={`${base}/orders/${safeId(row.orderId)}/review`} onClick={close}>Edit review</Link>} empty="No reviews for this filter." />
     </div>

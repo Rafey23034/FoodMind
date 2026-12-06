@@ -6,6 +6,7 @@ import { selectCartCount } from '@foodmind/mobile/src/redux/cartSlice';
 import { selectMyOrders } from '@foodmind/mobile/src/redux/ordersSlice';
 import { selectRiderAccount } from '@foodmind/mobile/src/redux/riderSlice';
 import { selectPartnerAccount } from '@foodmind/mobile/src/redux/partnerSlice';
+import { selectDeliveryAddress } from '@foodmind/mobile/src/redux/addressesSlice';
 import { Link, Modal, useBrowser } from './browser';
 
 export const destinations = {
@@ -33,7 +34,7 @@ function Palette({ commands, close }) {
 }
 
 export default function Shell({ user, page, children }) {
-  const { path, go } = useBrowser();
+  const { path, search, go } = useBrowser();
   const dispatch = useDispatch();
   const [overlay, setOverlay] = useState('');
   const [query, setQuery] = useState('');
@@ -41,6 +42,7 @@ export default function Shell({ user, page, children }) {
   const customerOrders = useSelector(selectMyOrders);
   const rider = useSelector(selectRiderAccount);
   const partner = useSelector(selectPartnerAccount);
+  const address = useSelector(selectDeliveryAddress);
   const preview = page?.preview;
   const role = preview ? 'customer' : user.role;
   const base = preview ? '/partner/preview' : '';
@@ -48,6 +50,8 @@ export default function Shell({ user, page, children }) {
   const close = () => setOverlay('');
   const home = base + (links[0]?.[1] || '/');
   const searchPath = role === 'customer' ? '/search' : role === 'partner' ? '/partner/orders' : '/rider/history';
+  const queryInUrl = new URLSearchParams(search).get('q') || '';
+  useEffect(() => setQuery(queryInUrl), [path, queryInUrl]);
   const active = links.filter(([, to]) => path === base + to || path.startsWith(`${base}${to}/`)).sort((a, b) => b[1].length - a[1].length)[0];
   const account = role === 'partner' ? '/partner/store' : role === 'rider' ? '/rider/profile' : '/account';
   const commands = [...links.map(([label, to]) => ({ label, run: () => go(base + to) })),
@@ -70,22 +74,24 @@ export default function Shell({ user, page, children }) {
     <a className="fw-skip" href="#fw-main">Skip to content</a>
     <header className="fw-header">
       <button className="fw-nav-trigger" type="button" onClick={() => setOverlay('navigation')}>Menu</button>
-      <Link className="fw-brand" to={home}><Icon name="utensils" /> FoodMind</Link>
+      <Link className="fw-header-context" to={home}><span className="fw-header-desktop-label">{role === 'partner' ? 'Partner Portal' : role === 'rider' ? 'Rider Portal' : 'Home'}</span><span className="fw-header-mobile-brand">FoodMind</span></Link>
       <form role="search" onSubmit={event => { event.preventDefault(); go(`${base}${searchPath}${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`); }}>
         <input type="search" aria-label="Search FoodMind" placeholder="Search FoodMind" value={query} onChange={event => setQuery(event.target.value)} />
       </form>
-      <button type="button" title="Open command palette (Ctrl/⌘+K)" aria-label="Command palette" onClick={() => setOverlay('palette')}>⌘ K</button>
+      <div className="fw-header-actions"><button type="button" title="Open command palette (Ctrl/⌘+K)" aria-label="Command palette" onClick={() => setOverlay('palette')}>⌘ K</button>
       <button type="button" aria-label="Notifications" title="Notifications" onClick={() => setOverlay('notifications')}><Icon name="info" /></button>
-      <button className="fw-account-trigger" type="button" aria-label="Account menu" aria-haspopup="dialog" title="Account menu" onClick={() => setOverlay('account')}><span className="fw-badge">{user.name?.trim()?.charAt(0) || 'FM'}</span><span>Account ▾</span></button>
+      <button className="fw-account-trigger" type="button" aria-label="Account menu" aria-haspopup="dialog" title="Account menu" onClick={() => setOverlay('account')}><span className="fw-badge">{user.name?.trim()?.charAt(0) || 'FM'}</span><span>Account ▾</span></button></div>
     </header>
-    <aside className="fw-sidebar"><div className="fw-sidebar-brand fw-row"><span className="fw-brand-mark"><Icon name={role === 'partner' ? 'store' : role === 'rider' ? 'rider' : 'utensils'} /></span><div><strong>{role === 'partner' ? partner.profile.name || 'FoodMind' : 'FoodMind'}</strong>{role !== 'customer' && <small>{role.toUpperCase()} PORTAL</small>}</div></div>{nav()}</aside>
+    <aside className="fw-sidebar"><div className="fw-sidebar-brand fw-row"><span className="fw-brand-mark"><Icon name={role === 'partner' ? 'store' : role === 'rider' ? 'rider' : 'utensils'} /></span><div><strong>{role === 'partner' ? partner.profile.name || 'FoodMind' : 'FoodMind'}</strong>{role !== 'customer' && <small>{role.toUpperCase()} PORTAL</small>}</div></div>{nav()}
+      {role === 'customer' && <div className="fw-sidebar-delivery"><small>Delivering to</small><strong>{address ? `${address.label} · ${address.city}` : 'Choose an address'}</strong><Link to={`${base}/account/addresses`}>Change address</Link></div>}
+    </aside>
     <main id="fw-main" className="fw-main" tabIndex={-1}>
       {preview && <div className="fw-notice">Customer preview · <Link to="/partner/store">Return to Partner Portal</Link></div>}
       <nav aria-label="Breadcrumb" className="fw-breadcrumb"><Link to={home}>{links[0]?.[0] || 'FoodMind'}</Link>
         {active && active[1] !== links[0]?.[1] && base + active[1] !== path ? <> / <Link to={base + active[1]}>{active[0]}</Link></> : null}
         {path !== home && <> / <span aria-current="page">{page?.title || 'Page not found'}</span></>}
       </nav>
-      <h1>{page?.title || 'Page not found'}</h1>{children}
+      {children}
     </main>
     {overlay === 'palette' && <Palette commands={commands} close={close} />}
     {overlay === 'navigation' && <Modal title="Navigation" drawer onClose={close}>{nav()}</Modal>}

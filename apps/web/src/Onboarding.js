@@ -47,6 +47,10 @@ export default function Onboarding({ partnerMode = false }) {
   const [form, setForm] = useState(account.profile);
   const [error, setError] = useState('');
   const set = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
+  const steps = partnerMode ? ['Restaurant Details', 'Documents & Photos', 'Review & Submit', 'Approval'] : ['Personal Details', 'Upload Documents', 'Review & Submit', 'Verification'];
+  const detailsDone = partnerMode ? Boolean(form.name && form.ownerName && form.address) : Boolean(form.fullName && form.city);
+  const docsDone = (partnerMode ? partnerDocs : riderDocs).every(([key]) => account.documents[key]);
+  const activeStep = !detailsDone ? 0 : !docsDone ? 1 : 2;
   function submit(event) {
     event.preventDefault();
     const profile = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, typeof value === 'string' && !key.endsWith('Uri') ? value.trim() : value]));
@@ -60,6 +64,8 @@ export default function Onboarding({ partnerMode = false }) {
     go(partnerMode ? (approved ? '/partner/store' : '/partner/onboarding/status') : (approved ? '/rider/profile' : '/rider/onboarding/status'), true);
   }
   return <form onSubmit={submit} className="fw-onboarding">
+    <header className="fw-page-head"><div><span className="fw-kicker">{partnerMode ? 'PARTNER ONBOARDING' : 'RIDER ONBOARDING'}</span><h1 className="fw-page-title">{partnerMode ? 'Become a Partner' : 'Become a Rider'}</h1><p className="fw-muted">Complete each step to submit your application for review.</p></div></header>
+    <ol className="fw-onboarding-steps" aria-label="Application progress">{steps.map((label, index) => <li key={label} className={index < activeStep ? 'is-done' : index === activeStep ? 'is-current' : ''}><span className="fw-step-dot">{index < activeStep ? '✓' : index + 1}</span><span>{label}</span></li>)}</ol>
     <div className="fw-split fw-equal">
       <section className="fw-panel fw-form"><h2>{partnerMode ? 'Restaurant details' : 'Personal details'}</h2>
         {(partnerMode ? partnerFields : riderFields).map(([key, label, type]) => <label key={key}>{label}<input required type={type || 'text'} value={form[key] || ''} readOnly={!partnerMode && key === 'email'} onChange={event => set(key, event.target.value)} /></label>)}
