@@ -7,8 +7,9 @@ const { userKey } = require('./userKey');
 // and are swapped in on sign-in, so one person never sees another person's cart.
 // `attempt` is { owner, id, fingerprint }: the stable checkout attempt id for the current cart, reused on retry and dropped
 // on success or when the cart changes. `quote` is the server's bill for the cart it was requested for.
-// `voucherId` is the reward voucher chosen at checkout (the server checks and applies it).
-const initialState = { items: [], owner: null, byUser: {}, attempt: null, quote: null, note: '', voucherId: null };
+// `voucherId` is the reward voucher chosen at checkout (the server checks and applies it). `synced` is true once this account's saved
+// cart (carts/{uid}, see cartSync.js) has been read; the cart is only saved to the server after that.
+const initialState = { items: [], owner: null, byUser: {}, attempt: null, quote: null, note: '', voucherId: null, synced: false };
 
 function stash(state) {
   if (!state.owner) return;
@@ -39,6 +40,15 @@ const cartSlice = createSlice({
     clearCheckoutAttempt: state => { state.attempt = null; },
     setQuote: (state, action) => { state.quote = action.payload; },
     setVoucher: (state, action) => { state.voucherId = action.payload || null; state.quote = null; state.attempt = null; },
+    setCartSynced: (state, action) => { state.synced = Boolean(action.payload); },
+    // The account's saved cart from the server replaces the one on this device.
+    replaceCartFromServer: (state, { payload }) => {
+      state.items = normalizeCart(payload.items);
+      state.note = String(payload.note || '').slice(0, 300);
+      state.voucherId = payload.voucherId || null;
+      state.quote = null;
+      state.attempt = null;
+    },
     // Optional delivery instruction for the order (sent as the order note, max 300 characters).
     setCartNote: (state, action) => { state.note = String(action.payload || '').slice(0, 300); },
     addItem: (state, action) => {
@@ -78,11 +88,13 @@ const cartSlice = createSlice({
       state.quote = null;
       state.note = '';
       state.voucherId = null;
+      state.synced = false;
     });
     builder.addCase(resetUserData, state => {
       state.attempt = null;
       state.quote = null;
       state.voucherId = null;
+      state.synced = false;
     });
     builder.addCase(logout, state => {
       stash(state);
@@ -92,11 +104,12 @@ const cartSlice = createSlice({
       state.quote = null;
       state.note = '';
       state.voucherId = null;
+      state.synced = false;
     });
   },
 });
 
-const { loadCart, addItem, changeQuantity, removeItem, clearCart, reorder, syncCart, setCheckoutAttempt, clearCheckoutAttempt, setQuote, setVoucher, setCartNote } = cartSlice.actions;
+const { loadCart, addItem, changeQuantity, removeItem, clearCart, reorder, syncCart, setCheckoutAttempt, clearCheckoutAttempt, setQuote, setVoucher, setCartSynced, replaceCartFromServer, setCartNote } = cartSlice.actions;
 const cartMutations = new Set([addItem.type, changeQuantity.type, removeItem.type, clearCart.type, reorder.type, syncCart.type, setCartNote.type]);
 function reducer(state, action) {
   const next = cartSlice.reducer(state, action);
@@ -147,6 +160,24 @@ const cartRequestKey = items => JSON.stringify(items.map(item => [String(item.re
 const selectVoucherId = state => state.cart.voucherId || null;
 // Identifies what the server prices: the items and the chosen voucher.
 const selectCartKey = createSelector([selectCartItems, selectVoucherId], (items, voucherId) => cartRequestKey(items) + (voucherId ? `|${voucherId}` : ''));
+
+// What is saved to the server (PUT /cart): display fields only, trimmed to the API's limits. Prices are snapshots; checkout re-prices.
+const text = (value, max) => (value ? String(value).slice(0, max) : null);
+const toServerLine = item => ({
+  id: String(item.id).slice(0, 128),
+  dishId: String(item.dishId || baseDishId(item)).slice(0, 128),
+  restaurantId: String(item.restaurantId || restaurant.id).slice(0, 128),
+  restaurant: text(item.restaurant, 120),
+  name: String(item.name).slice(0, 120),
+  subtitle: text(item.subtitle, 160),
+  option: text(item.option, 120),
+  optionIds: optionIdsOf(item).slice(0, 10).map(id => String(id).slice(0, 64)),
+  price: Math.round(Number(item.price) || 0),
+  rating: Number.isFinite(item.rating) ? item.rating : null,
+  symbol: text(item.symbol, 16),
+  quantity: Math.min(99, Math.max(1, Math.round(Number(item.quantity) || 1))),
+});
+const selectServerCart = state => ({ items: state.cart.items.map(toServerLine), note: state.cart.note || '', voucherId: state.cart.voucherId || null });
 // The server's bill for the current cart ({ status: 'ready', subtotal, deliveryFee, platformFee, discount, total }), a pending/failed request, or null.
 const selectQuote = state => (state.cart.quote && state.cart.quote.key === selectCartKey(state) ? state.cart.quote : null);
 // Totals to show at checkout: the server quote when it is ready, otherwise the estimate (estimated: true).
@@ -164,7 +195,10 @@ module.exports = {
   loadCart,
   addItem,
   setVoucher,
+  setCartSynced,
+  replaceCartFromServer,
   selectVoucherId,
+  selectServerCart,
   changeQuantity,
   removeItem,
   clearCart,

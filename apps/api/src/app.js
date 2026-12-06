@@ -16,6 +16,7 @@ const aiRoutes = require('./routes/ai');
 const mapRoutes = require('./routes/maps');
 const supportRoutes = require('./routes/support');
 const uploadRoutes = require('./routes/uploads');
+const cartRoutes = require('./routes/cart');
 const { notFound, errorHandler } = require('./middleware/errors');
 
 const app = express();
@@ -69,6 +70,7 @@ app.use('/api/v1/rider', riderRoutes);
 app.use('/api/v1/maps', mapRoutes);
 app.use('/api/v1/support', supportRoutes);
 app.use('/api/v1/uploads', uploadRoutes);
+app.use('/api/v1/cart', cartRoutes);
 app.use('/api/v1/ai', aiRoutes);
 app.use('/api/ai', aiRoutes);
 

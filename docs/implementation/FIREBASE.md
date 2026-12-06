@@ -37,6 +37,7 @@ Check active project ID, registered app, Auth email/password provider, Firestore
 | rewardLedger/{id} | userId, orderId or redemptionId, points delta; backend-only writes |
 | vouchers/{id} | ownerId, value, redeemedAt/orderId |
 | supportTickets/{id} | userId, orderId if applicable, message, status |
+| carts/{uid} | the customer's saved cart: restaurantId, items, note, updatedAt; written only through the API (`/api/v1/cart`), no client rules |
 
 Avoid exposing private order/contact/PIN data to unassigned riders; separate offer summaries and verification secrets if necessary. Firestore rules are not query filters. Include participant IDs needed for scoped queries and rule checks. Deny by default; explicitly allow public menu reads and participant/owner-scoped reads. All privileged writes server-only. If direct location writes are chosen, require authenticated assigned rider, active delivery, valid fields and bounded coordinates; otherwise use Express. Test cross-role denied operations and logout. Keep one timestamp strategy, preferably server timestamps; indexes checked into repo. Seed script idempotent and emulator-first, never destructive by default.
 

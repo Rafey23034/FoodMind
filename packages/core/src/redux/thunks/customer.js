@@ -4,7 +4,7 @@ const { newCheckoutAttemptId } = require('../../contracts/checkoutAttempt.js');
 const { setUserAddresses, deleteAddress, saveAddress, selectAddress, selectDeliveryAddress } = require('../addressesSlice');
 const { updateUser } = require('../authSlice');
 const { replaceOrder, mergeOrders } = require('../ordersSlice');
-const { clearCart, clearCheckoutAttempt, setCheckoutAttempt, setQuote, setVoucher, selectCartKey, selectCartLines, selectVoucherId, checkoutItems } = require('../cartSlice');
+const { clearCart, clearCheckoutAttempt, replaceCartFromServer, setCartSynced, setCheckoutAttempt, setQuote, setVoucher, selectCartKey, selectCartLines, selectServerCart, selectVoucherId, checkoutItems } = require('../cartSlice');
 const { setRestaurants, setRestaurantMenu } = require('../menuSlice');
 const { selectIsFavorite, setCustomerSettings, setFavourites, setRewards, setVouchers } = require('../customerSlice');
 const { userKey } = require('../userKey');
@@ -45,6 +45,26 @@ function syncVouchers() {
   };
 }
 
+// Reads the account's saved cart (carts/{uid}) and makes it this device's cart. A device that already holds a cart while the account has
+// none uploads it. Saving to the server stays off until this succeeds, so a failed read can never overwrite a good saved cart.
+function loadServerCart() {
+  return async (dispatch, getState) => {
+    const user = currentUser(getState);
+    if (user?.role !== 'customer' || !hasApiSession()) return null;
+    try {
+      const { cart } = await api().cart.get();
+      if (!sameAccount(getState, user)) return null;
+      if (cart.items.length) dispatch(replaceCartFromServer(cart));
+      else if (getState().cart.items.length) await api().cart.save(selectServerCart(getState()));
+      if (!sameAccount(getState, user)) return null;
+      dispatch(setCartSynced(true));
+      return cart;
+    } catch {
+      return null;
+    }
+  };
+}
+
 function syncRewards() {
   return async (dispatch, getState) => {
     const user = currentUser(getState);
@@ -80,6 +100,7 @@ function syncCustomerData() {
     if (settingsResult) dispatch(setCustomerSettings({ userKey: key, settings: settingsResult.settings }));
     await dispatch(syncRewards());
     await dispatch(syncVouchers());
+    await dispatch(loadServerCart());
   };
 }
 
@@ -339,6 +360,7 @@ module.exports = {
   loadCatalog,
   syncRewards,
   syncVouchers,
+  loadServerCart,
   syncCustomerData,
   syncCustomerOrders,
   refreshQuote,
