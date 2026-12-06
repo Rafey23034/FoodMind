@@ -15,6 +15,7 @@ const riderRoutes = require('./routes/rider');
 const aiRoutes = require('./routes/ai');
 const mapRoutes = require('./routes/maps');
 const supportRoutes = require('./routes/support');
+const uploadRoutes = require('./routes/uploads');
 const { notFound, errorHandler } = require('./middleware/errors');
 
 const app = express();
@@ -26,6 +27,18 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
 }));
 app.use(express.json({ limit: '1mb' }));
+
+// Uploaded images. Only files written by the upload route live here (random names, image types only).
+app.use('/uploads', express.static(config.uploads.dir, {
+  index: false,
+  dotfiles: 'deny',
+  maxAge: '7d',
+  immutable: true,
+  setHeaders: res => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  },
+}));
 
 app.get('/', (req, res) => {
   res.json({ message: 'FoodMind API is running.', version: 'v1', model: config.gemini.model });
@@ -55,6 +68,7 @@ app.use('/api/v1/partner', partnerRoutes);
 app.use('/api/v1/rider', riderRoutes);
 app.use('/api/v1/maps', mapRoutes);
 app.use('/api/v1/support', supportRoutes);
+app.use('/api/v1/uploads', uploadRoutes);
 app.use('/api/v1/ai', aiRoutes);
 app.use('/api/ai', aiRoutes);
 

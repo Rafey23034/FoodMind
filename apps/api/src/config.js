@@ -1,3 +1,5 @@
+const path = require('node:path');
+
 const number = (value, fallback) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -15,12 +17,12 @@ module.exports = {
   cors: {
     origins: list(process.env.CORS_ORIGINS, DEFAULT_CORS_ORIGINS),
   },
-  db: {
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: number(process.env.DB_PORT, 3306),
-    user: process.env.DB_USER || 'foodmind',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'foodmind',
+  // Image uploads (POST /api/v1/uploads/images) are kept on this machine's disk and served from /uploads.
+  uploads: {
+    dir: path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads')),
+    maxBytes: number(process.env.UPLOAD_MAX_BYTES, 2 * 1024 * 1024),
+    // Public origin used in the returned image URLs; empty = taken from the request (set it behind a proxy).
+    publicUrl: (process.env.UPLOAD_PUBLIC_URL || '').replace(/\/+$/, ''),
   },
   mapbox: {
     accessToken: process.env.MAPBOX_ACCESS_TOKEN || '',

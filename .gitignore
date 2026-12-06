@@ -12,4 +12,5 @@ apps/mobile/android/build/
 .env.*
 !**/.env.example
 apps/api/.env
+apps/api/uploads/
 apps/mobile/android/.gradle-home/
