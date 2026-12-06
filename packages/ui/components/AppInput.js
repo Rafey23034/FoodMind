@@ -51,10 +51,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.controlBorder,
     borderRadius: RADIUS.md,
-    minHeight: 50,
+    minHeight: 56,
     paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
+    paddingVertical: SPACING.lg,
   },
-  multiline: { minHeight: 100, textAlignVertical: 'top' },
+  multiline: { minHeight: 112, textAlignVertical: 'top' },
   errorBorder: { borderColor: COLORS.dangerText },
 });

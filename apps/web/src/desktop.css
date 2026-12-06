@@ -18,13 +18,18 @@ body:has(#root .fw-root dialog[open]) { overflow: hidden; }
 .fw-root h2:not([class*="MuiTypography"]) { font-size: var(--fm-size-heading); line-height: var(--fm-line-heading); font-weight: var(--fm-weight-heading); }
 .fw-root h3:not([class*="MuiTypography"]) { font-size: var(--fm-size-subheading); line-height: var(--fm-line-subheading); font-weight: var(--fm-weight-subheading); }
 .fw-root p:not([class*="MuiTypography"]) { margin: 0 0 8px; overflow-wrap: anywhere; }
-.fw-root a:not([class*="Mui"]) { color: var(--fm-primaryDark); text-underline-offset: 3px; }
+/* Plain link defaults must yield to button, navigation, and other component colors. */
+:where(.fw-root a:not([class*="Mui"])) { color: var(--fm-primaryDark); text-underline-offset: 3px; }
 /* Browser defaults must yield to React Native Web and MUI component styles. */
 :where(.fw-root :is(button, input, select, textarea):not([class*="Mui"])), .fw-button {
   font: inherit; color: inherit; background: var(--fm-surface); border: 1px solid var(--fm-border);
   border-radius: var(--fm-radius-md); min-height: 32px; padding: 4px 8px; max-width: 100%;
 }
 :where(.fw-root :is(input, select, textarea):not([class*="Mui"])) { border-color: var(--fm-controlBorder); }
+:where(.fw-root :is(input, textarea):not([type=checkbox],[type=radio],[type=file],[type=hidden],[type=range],[type=color],[class*="Mui"])) {
+  min-height: 48px; padding: 12px 14px;
+}
+:where(.fw-root textarea:not([class*="Mui"])) { min-height: 96px; }
 .fw-root button, .fw-button { cursor: pointer; }
 .fw-button { display: inline-flex; align-items: center; text-decoration: none; }
 .fw-root input:is([type=checkbox],[type=radio]):not([class*="PrivateSwitchBase-input"]) { min-height: 0; width: 16px; height: 16px; accent-color: var(--fm-primary); cursor: pointer; }
@@ -214,7 +219,7 @@ body:has(#root .fw-root dialog[open]) { overflow: hidden; }
 .fw-auth-tabs [aria-current=page], :where(.fw-root) button[aria-pressed=true] { background: var(--fm-primaryLight); color: var(--fm-primaryDark); }
 .fw-auth-switch a[aria-current=page] { background: var(--fm-primaryDark); color: var(--fm-white); }
 .fw-auth-fields { display: grid; gap: 8px; }
-.fw-auth-fields :is(input,button) { min-height: 40px; }
+.fw-auth-fields button { min-height: 40px; }
 .fw-auth-fields > button[type=submit] { margin-top: 8px; }
 .fw-password { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
 .fw-password button { min-width: 64px; }
@@ -448,7 +453,7 @@ body:has(#root .fw-root dialog[open]) { overflow: hidden; }
 @media (pointer: coarse) { .fw-palette-trigger, .fw-header-actions > button[aria-label="Command palette"] { display: none; } }
 /* 44px targets on touch and on narrow viewports (WCAG 2.5.5); checkboxes and radios keep a 24px box (WCAG 2.5.8) inside a 44px label row. */
 @media (pointer: coarse), (max-width: 700px) {
-  .fw-root :is(button, select, textarea, .fw-button, input:not([type=checkbox],[type=radio],[type=file],[type=hidden])):not([class*="Mui"]) { min-height: 44px; }
+  .fw-root :is(button, select, .fw-button):not([class*="Mui"]) { min-height: 44px; }
   .fw-root :is(.fw-nav a, summary, .fw-help-links a) { min-height: 44px; }
   .fw-root .fw-nav a { padding-block: 10px; }
   .fw-root :is(.fw-stepper button, .fw-icon-button, .fw-dialog-body .fw-between > button) { min-height: 44px; min-width: 44px; }

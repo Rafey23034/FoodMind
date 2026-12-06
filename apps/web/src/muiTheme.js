@@ -3,6 +3,7 @@ import { createTheme } from '@mui/material/styles';
 import { Box, Chip, Paper, Snackbar, Alert, Stack, Typography } from '@mui/material';
 import LocalFireDepartmentIcon from '@mui/icons-material/LocalFireDepartment';
 import { Image } from 'react-native';
+import { COLORS } from '@foodmind/ui/theme/colors';
 
 export const FM_COLORS = {
   primary: '#FA542B',
@@ -117,9 +118,9 @@ export const foodmindTheme = createTheme({
           },
         },
         containedPrimary: {
-          backgroundColor: FM_COLORS.primary,
-          color: '#FFFFFF',
-          '&:hover': { backgroundColor: FM_COLORS.primaryDark },
+          backgroundColor: COLORS.primaryAction,
+          color: COLORS.white,
+          '&:hover': { backgroundColor: COLORS.primaryDark },
         },
         outlined: {
           borderColor: FM_COLORS.border,
@@ -134,6 +135,9 @@ export const foodmindTheme = createTheme({
         root: {
           borderRadius: 10,
           backgroundColor: FM_COLORS.surface,
+          '&:not(.MuiInputBase-multiline):has(> input)': { minHeight: 48 },
+          '&.MuiInputBase-sizeSmall > input.MuiOutlinedInput-input': { paddingBlock: 14 },
+          '&.MuiInputBase-multiline.MuiInputBase-sizeSmall': { paddingBlock: 14 },
           '& fieldset': { borderColor: '#DCD4CC' },
           '&:hover fieldset': { borderColor: FM_COLORS.primaryMuted },
           '&.Mui-focused fieldset': { borderColor: FM_COLORS.primary, borderWidth: 1.5 },

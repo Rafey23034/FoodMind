@@ -187,3 +187,9 @@ Scope: remove the web-to-mobile dependency, persist the cart per customer, fix t
 - Web and mobile use the existing Multer endpoint for menu images, restaurant branding, customer/rider avatars and optional rider proof. Firestore stores references; identity and business documents remain fixtures. See [UPLOADS.md](UPLOADS.md).
 - Private proof stays through realtime updates and is visible to its uploader after delivery. Emulator tests exercise upload, refusal of another rider's proof, completion and history readback.
 - Verification: `npm test` (476 mobile and 49 standalone API tests passed; 20 emulator-only entries skipped there), `npm run test:emulator` (282 passed), source and workspace boundary checks, web export and Android export. No browser/device upload walkthrough or cloud write was performed.
+
+### 2026-12-06 - Text input spacing
+- Increased field height and padding for shared mobile inputs, regular web inputs, and compact Material UI text fields. No route or behavior changes. Source check and web export passed; visual checks were not run.
+
+### 2026-12-06 - Web button label contrast
+- Fixed the shared link style that overrode the white text on the `/account` support button and other primary link buttons. Material UI primary filled buttons now use the shared action colors (white text contrast: 5.23:1 default, 5.48:1 hover). Web export passed; no browser walkthrough was run.
