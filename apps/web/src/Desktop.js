@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Provider, useDispatch, useSelector } from 'react-redux';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ThemeProvider, CssBaseline, Box, Button, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import AppStorage from '@foodmind/mobile/src/storage/AppStorage';
 import { store } from '@foodmind/mobile/src/redux/store';
 import { registerWithPassword, signInWithPassword } from '@foodmind/mobile/src/redux/session';
@@ -18,6 +19,7 @@ import { ConfirmationHost, DesktopFrame } from './shared-adapters';
 import Shell from './Shell';
 import { WorkspaceLayout, webPages } from './workspaces';
 import { Landing, Welcome } from './PublicPages';
+import { foodmindTheme, useFoodMindFonts } from './muiTheme';
 import './desktop.css';
 
 const homeFor = { customer: '/home', partner: '/partner', rider: '/rider/jobs' };
@@ -29,7 +31,20 @@ const returnPath = search => {
 };
 
 function Recovery({ title, home = '/' }) {
-  return <section className="fw-panel"><h2>{title}</h2><p>Try again or return to FoodMind.</p><div className="fw-row"><button onClick={() => window.location.reload()}>Try again</button><Link to={home}>Go to Home</Link></div></section>;
+  return (
+    <Box sx={{ maxWidth: 520, mx: 'auto', py: 6, px: 2 }}>
+      <Paper sx={{ p: 4, textAlign: 'center' }}>
+        <Typography variant="h5" gutterBottom>{title}</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+          Try again or return to FoodMind.
+        </Typography>
+        <Stack direction="row" spacing={1.5} justifyContent="center">
+          <Button variant="outlined" onClick={() => window.location.reload()}>Try again</Button>
+          <Button variant="contained" component={Link} to={home}>Go to Home</Button>
+        </Stack>
+      </Paper>
+    </Box>
+  );
 }
 
 class PageBoundary extends React.Component {
@@ -57,8 +72,15 @@ function ResourcePage({ page, user, children }) {
       .catch(error => { if (active) setLoaded({ key, error: error.status === 403 || error.status === 404 ? 'Order not found' : 'Could not load this order' }); });
     return () => { active = false; };
   }, [key, remote, dispatch, user.role, id]);
-  if (id && !remote) return <Recovery title="Order not available in preview" home={homeFor[user.role]} />;
-  if (remote && loaded?.key !== key) return <div className="fw-skeleton" role="status">Loading order…</div>;
+  if (id && page.preview) return <Recovery title="Order not available in preview" home={homeFor[user.role]} />;
+  if (remote && loaded?.key !== key) {
+    return (
+      <Stack spacing={2} role="status" aria-label="Loading order">
+        <Skeleton variant="rounded" height={48} width={280} />
+        <Skeleton variant="rounded" height={280} />
+      </Stack>
+    );
+  }
   if (remote && loaded.error) return <Recovery title={loaded.error} home={homeFor[user.role]} />;
   return children;
 }
@@ -107,24 +129,43 @@ function PageRouter() {
     canGoBack: () => (window.history.state?.foodmindIndex || 0) > 0,
     goBack: () => (window.history.state?.foodmindIndex || 0) > 0 ? window.history.back() : go(roleHome || '/', true),
   };
-  const props = { navigation, route: { name: page?.name, params: page?.params || {} },
+  const props = {
+    navigation,
+    route: { name: page?.name, params: page?.params || {} },
     onLogin: (email, password) => dispatch(signInWithPassword(email, password)),
     onRegister: page?.name === r.RIDER_WELCOME ? () => navigateTo(r.REGISTER, { role: 'rider' }) : (account, role) => dispatch(registerWithPassword(account, role)),
-    onSignIn: () => navigateTo(r.LOGIN), onGetStarted: () => navigateTo(r.REGISTER), onRiderRegister: () => navigateTo(r.RIDER_WELCOME),
+    onSignIn: () => navigateTo(r.LOGIN),
+    onGetStarted: () => navigateTo(r.REGISTER),
+    onRiderRegister: () => navigateTo(r.RIDER_WELCOME),
     onPartnerRegister: () => navigateTo(r.REGISTER, { role: 'partner' }),
   };
   const Screen = webPages[page?.path] || page?.Screen;
-  if (redirect) return <div className="fw-skeleton" role="status">Loading FoodMind…</div>;
+  if (redirect) {
+    return (
+      <Box sx={{ p: 4, maxWidth: 720, mx: 'auto' }} role="status">
+        <Skeleton variant="rounded" height={48} sx={{ mb: 2 }} />
+        <Skeleton variant="rounded" height={240} />
+      </Box>
+    );
+  }
   if (!user) return <PageBoundary key={path}>{page?.name === r.SPLASH ? <Landing /> : page?.role === 'public' ? <Welcome {...props} /> : <Recovery title="Page not found" />}</PageBoundary>;
-  const content = <>
+  const content = (
     <Shell user={user} page={page}>
       <PageBoundary key={`${user.email}:${path}`} home={roleHome}>
-        {Screen ? <ResourcePage page={page} user={user}><CustomerPreviewContext.Provider value={Boolean(page.preview)}>
-          <div className="fw-screen" data-page={page.name}><WorkspaceLayout page={page}><Screen {...props} /></WorkspaceLayout></div>
-        </CustomerPreviewContext.Provider></ResourcePage> : <Recovery title="Page not found" home={roleHome} />}
+        {Screen ? (
+          <ResourcePage page={page} user={user}>
+            <CustomerPreviewContext.Provider value={Boolean(page.preview)}>
+              <div className="fw-screen" data-page={page.name}>
+                <WorkspaceLayout page={page}><Screen {...props} /></WorkspaceLayout>
+              </div>
+            </CustomerPreviewContext.Provider>
+          </ResourcePage>
+        ) : (
+          <Recovery title="Page not found" home={roleHome} />
+        )}
       </PageBoundary>
     </Shell>
-  </>;
+  );
   return user.role === 'rider' ? <RiderLive user={user}>{content}</RiderLive> : content;
 }
 
@@ -135,7 +176,24 @@ const variables = {
 };
 
 export default function Desktop() {
-  return <div className="fw-root" style={variables}><Provider store={store}><SafeAreaProvider><AppStorage>
-    <BrowserProvider><DesktopFrame.Provider value><PageRouter /><ConfirmationHost /></DesktopFrame.Provider></BrowserProvider>
-  </AppStorage></SafeAreaProvider></Provider></div>;
+  useFoodMindFonts();
+  return (
+    <ThemeProvider theme={foodmindTheme}>
+      <CssBaseline />
+      <div className="fw-root" style={variables}>
+        <Provider store={store}>
+          <SafeAreaProvider>
+            <AppStorage>
+              <BrowserProvider>
+                <DesktopFrame.Provider value>
+                  <PageRouter />
+                  <ConfirmationHost />
+                </DesktopFrame.Provider>
+              </BrowserProvider>
+            </AppStorage>
+          </SafeAreaProvider>
+        </Provider>
+      </div>
+    </ThemeProvider>
+  );
 }

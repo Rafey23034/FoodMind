@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import FoodThumbnail from '@foodmind/mobile/src/components/FoodThumbnail';
 import { archivePartnerMenuItem, savePartnerMenuItem, selectMenuCategories, selectMenuItems } from '@foodmind/core';

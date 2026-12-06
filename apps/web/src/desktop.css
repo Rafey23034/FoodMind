@@ -13,33 +13,33 @@ body:has(#root .fw-root dialog[open]) { overflow: hidden; }
   min-width: 0;
 }
 .fw-root *, .fw-root *::before, .fw-root *::after { box-sizing: border-box; }
-.fw-root h1, .fw-root h2, .fw-root h3 { margin: 0 0 8px; }
-.fw-root h1 { font-size: var(--fm-size-title); line-height: var(--fm-line-title); font-weight: var(--fm-weight-title); }
-.fw-root h2 { font-size: var(--fm-size-heading); line-height: var(--fm-line-heading); font-weight: var(--fm-weight-heading); }
-.fw-root h3 { font-size: var(--fm-size-subheading); line-height: var(--fm-line-subheading); font-weight: var(--fm-weight-subheading); }
-.fw-root p { margin: 0 0 8px; overflow-wrap: anywhere; }
-.fw-root a { color: var(--fm-primaryDark); text-underline-offset: 3px; }
-/* Browser defaults must yield to React Native Web's component styles. */
-:where(.fw-root :is(button, input, select, textarea)), .fw-button {
+.fw-root h1:not([class*="MuiTypography"]), .fw-root h2:not([class*="MuiTypography"]), .fw-root h3:not([class*="MuiTypography"]) { margin: 0 0 8px; }
+.fw-root h1:not([class*="MuiTypography"]) { font-size: var(--fm-size-title); line-height: var(--fm-line-title); font-weight: var(--fm-weight-title); }
+.fw-root h2:not([class*="MuiTypography"]) { font-size: var(--fm-size-heading); line-height: var(--fm-line-heading); font-weight: var(--fm-weight-heading); }
+.fw-root h3:not([class*="MuiTypography"]) { font-size: var(--fm-size-subheading); line-height: var(--fm-line-subheading); font-weight: var(--fm-weight-subheading); }
+.fw-root p:not([class*="MuiTypography"]) { margin: 0 0 8px; overflow-wrap: anywhere; }
+.fw-root a:not([class*="Mui"]) { color: var(--fm-primaryDark); text-underline-offset: 3px; }
+/* Browser defaults must yield to React Native Web and MUI component styles. */
+:where(.fw-root :is(button, input, select, textarea):not([class*="Mui"])), .fw-button {
   font: inherit; color: inherit; background: var(--fm-surface); border: 1px solid var(--fm-border);
   border-radius: var(--fm-radius-md); min-height: 32px; padding: 4px 8px; max-width: 100%;
 }
-:where(.fw-root :is(input, select, textarea)) { border-color: var(--fm-controlBorder); }
+:where(.fw-root :is(input, select, textarea):not([class*="Mui"])) { border-color: var(--fm-controlBorder); }
 .fw-root button, .fw-button { cursor: pointer; }
 .fw-button { display: inline-flex; align-items: center; text-decoration: none; }
-.fw-root input:is([type=checkbox],[type=radio]) { min-height: 0; width: 16px; height: 16px; accent-color: var(--fm-primary); cursor: pointer; }
+.fw-root input:is([type=checkbox],[type=radio]):not([class*="PrivateSwitchBase-input"]) { min-height: 0; width: 16px; height: 16px; accent-color: var(--fm-primary); cursor: pointer; }
 /* Focus ring: --fm-info is 4.11:1 on white and 3.96:1 on the page background (needs 3:1). The ring sits outside the control, so it never depends on the control's own fill. */
-.fw-root :is(button,a,input,select,textarea,summary,[role=button],[role=switch],[role=tab],[role=radio],[role=checkbox],[tabindex]:not([tabindex="-1"])):focus-visible,
+.fw-root :is(button,a,input,select,textarea,summary,[role=button],[role=switch],[role=tab],[role=radio],[role=checkbox],[tabindex]:not([tabindex="-1"])):not([class*="Mui"]):focus-visible,
 .fw-skip:focus-visible, .fw-table-scroll:focus-visible, .fw-chat-log:focus-visible { outline: 2px solid var(--fm-info) !important; outline-offset: 2px; }
 /* Scrolling containers clip an outer ring, so draw it inside. */
 .fw-sidebar :focus-visible, .fw-table-scroll :focus-visible, .fw-command-list :focus-visible, .fw-chat-log :focus-visible, .fw-dialog :focus-visible { outline-offset: -2px !important; }
-.fw-root :is(button,a,summary,[role=button],[role=switch],[role=tab],[role=radio],[role=checkbox]):not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--fm-primaryMuted); }
-.fw-root :is(input,select,textarea):hover { border-color: var(--fm-primaryDark); }
+.fw-root :is(button,a,summary,[role=button],[role=switch],[role=tab],[role=radio],[role=checkbox]):not(:disabled):not([class*="Mui"]):hover { box-shadow: inset 0 0 0 1px var(--fm-primaryMuted); }
+.fw-root :is(input,select,textarea):not([class*="Mui"]):hover { border-color: var(--fm-primaryDark); }
 .fw-root button:disabled { opacity: .5; cursor: not-allowed; }
 .fw-root .fw-primary { background: var(--fm-primaryAction); border-color: var(--fm-primaryAction); color: var(--fm-white); }
 .fw-root .fw-primary:not(:disabled):hover { filter: brightness(.92); box-shadow: none; }
-.fw-root :is(input,select,textarea):not([type=checkbox],[type=radio]) { width: 100%; }
-.fw-root label { display: grid; gap: 4px; }
+.fw-root :is(input,select,textarea):not([type=checkbox],[type=radio],[class*="Mui"]) { width: 100%; }
+.fw-root label:not([class*="Mui"]) { display: grid; gap: 4px; }
 .fw-root .fw-toggle { display: flex; align-items: center; gap: 8px; }
 .fw-root summary { cursor: pointer; }
 .fw-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -108,10 +108,10 @@ body:has(#root .fw-root dialog[open]) { overflow: hidden; }
 .fw-badge { display: inline-block; padding: 2px 8px; white-space: nowrap; }
 .fw-table-panel { background: var(--fm-surface); border: 1px solid var(--fm-border); border-radius: var(--fm-radius-lg); min-width: 0; }
 .fw-table-scroll { overflow: auto; max-height: min(65vh, 680px); }
-.fw-root table { border-spacing: 0; width: 100%; text-align: left; }
-.fw-root th, .fw-root td { border-bottom: 1px solid var(--fm-border); padding: 4px 8px; height: 40px; }
-.fw-root th { position: sticky; top: 0; background: var(--fm-inputBackground); z-index: 1; white-space: nowrap; }
-.fw-root th button { border: 0; background: transparent; font-weight: var(--fm-weight-subheading); }
+.fw-root table:not([class*="MuiTable"]) { border-spacing: 0; width: 100%; text-align: left; }
+.fw-root th:not([class*="MuiTableCell"]), .fw-root td:not([class*="MuiTableCell"]) { border-bottom: 1px solid var(--fm-border); padding: 4px 8px; height: 40px; }
+.fw-root th:not([class*="MuiTableCell"]) { position: sticky; top: 0; background: var(--fm-inputBackground); z-index: 1; white-space: nowrap; }
+.fw-root th:not([class*="MuiTableCell"]) button { border: 0; background: transparent; font-weight: var(--fm-weight-subheading); }
 .fw-table-panel tbody tr:hover, .fw-table-panel tr[data-selected=true] { background: var(--fm-primaryLight); }
 .fw-table-tools { padding: 8px; }
 .fw-select { width: 36px; }
@@ -448,12 +448,12 @@ body:has(#root .fw-root dialog[open]) { overflow: hidden; }
 @media (pointer: coarse) { .fw-palette-trigger, .fw-header-actions > button[aria-label="Command palette"] { display: none; } }
 /* 44px targets on touch and on narrow viewports (WCAG 2.5.5); checkboxes and radios keep a 24px box (WCAG 2.5.8) inside a 44px label row. */
 @media (pointer: coarse), (max-width: 700px) {
-  .fw-root :is(button, select, textarea, .fw-button, input:not([type=checkbox],[type=radio],[type=file],[type=hidden])) { min-height: 44px; }
+  .fw-root :is(button, select, textarea, .fw-button, input:not([type=checkbox],[type=radio],[type=file],[type=hidden])):not([class*="Mui"]) { min-height: 44px; }
   .fw-root :is(.fw-nav a, summary, .fw-help-links a) { min-height: 44px; }
   .fw-root .fw-nav a { padding-block: 10px; }
   .fw-root :is(.fw-stepper button, .fw-icon-button, .fw-dialog-body .fw-between > button) { min-height: 44px; min-width: 44px; }
   .fw-root .fw-toggle { min-height: 44px; }
-  .fw-root input:is([type=checkbox],[type=radio]) { width: 24px; height: 24px; }
+  .fw-root input:is([type=checkbox],[type=radio]):not([class*="PrivateSwitchBase-input"]) { width: 24px; height: 24px; }
   .fw-root .fw-pill { padding-inline: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {

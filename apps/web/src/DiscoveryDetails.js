@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Image } from 'react-native';
 import { restaurant, makeCartItem, formatPrice, pricing, ratingLabel } from '@foodmind/core';
 import { getFoodPhoto } from '@foodmind/mobile/src/data/foodPhotos';
-import { selectAvailableItems, selectMenuItems } from '@foodmind/core';
+import { selectAvailableItems, selectIsFavorite, selectMenuItems, toggleFavouriteDish } from '@foodmind/core';
 import { addItem } from '@foodmind/core';
-import { selectIsFavorite, toggleFavouriteDish } from '@foodmind/core';
 import { userKey } from '@foodmind/core';
 import { CHAT_STARTERS, historyForServer, localChatReply } from '@foodmind/mobile/src/data/aiChat';
 import { requestAIChat } from '@foodmind/mobile/src/services/aiRecommendations';
@@ -42,7 +41,7 @@ export function DishPage({ route }) {
       <p>{dish.description}</p>
       {dish.tags?.length ? <div className="fw-row fw-tag-row">{dish.tags.map(tag => <span key={tag} className="fw-pill">{tag}</span>)}</div> : null}
       <div className="fw-row fw-between fw-dish-price"><div><span className="fw-muted">Price</span><strong>{formatPrice(dish.price)}</strong></div>
-        <button className="fw-pill" aria-pressed={favorite} onClick={async () => { setFavoriteError(''); const result = await dispatch(toggleFavouriteDish(dish.id, dish.restaurantId || restaurant.id)); if (!result.ok) setFavoriteError(result.error); }}>{favorite ? 'Saved to favourites' : 'Save to favourites'}</button></div>
+        <button className="fw-pill" aria-pressed={favorite} onClick={async () => { setFavoriteError(''); const result = await dispatch(toggleFavouriteDish(dish.id)); if (!result.ok) setFavoriteError(result.error); }}>{favorite ? 'Saved to favourites' : 'Save to favourites'}</button></div>
       {favoriteError && <p role="alert" className="fw-error">{favoriteError}</p>}
       {unavailable ? <p>Currently unavailable</p> : <form className="fw-form" onSubmit={event => {
         event.preventDefault(); dispatch(addItem(makeCartItem(dish, Number(quantity), extra))); setMessage(`${quantity} × ${dish.name} added to cart`);

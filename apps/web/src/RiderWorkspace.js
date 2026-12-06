@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import useRider from '@foodmind/mobile/src/components/rider/useRider';
 import { useRiderLive } from '@foodmind/mobile/src/components/rider/useRiderRealtime';
@@ -8,7 +8,7 @@ import { signOut } from '@foodmind/mobile/src/redux/session';
 import { Link, useBrowser } from './browser';
 import { confirmLogout } from './shared-adapters';
 import LiveOrderMap from '@foodmind/mobile/src/components/map/LiveOrderMap';
-import DataTable, { FilterPanel, useFilters } from './DataTable';
+import DataTable, { useFilters } from './DataTable';
 
 export function RiderJobs({ route }) {
   const rider = useRider();
@@ -80,7 +80,7 @@ export function DeliverySummary({ active, page }) {
   const current = status === 'arrived' ? 3 : status === 'to-customer' ? 2 : page.name === 'RiderConfirmPickup' ? 1 : 0;
   return <aside className="fw-panel fw-sticky"><h2>Delivery Details</h2>
     {active ? <>
-      {!alreadyHasMap && <LiveOrderMap orderId={active.orderId} />}
+      {!alreadyHasMap && <LiveOrderMap orderId={active.orderId} fallbackOrder={active} />}
       <dl className="fw-bill"><div><dt>Pickup</dt><dd>{active.restaurant}</dd></div><div><dt>Drop-off</dt><dd>{active.customerAddress}</dd></div><div><dt>Delivery fee</dt><dd>{formatPrice(active.earnings)}</dd></div></dl>
       <ol className="fw-delivery-steps" aria-label="Delivery progress">{['Pickup','Confirm pickup','Drop-off','Complete Delivery'].map((label, index) => <li key={label} aria-current={index === current ? 'step' : undefined}>{index < current ? '✓ ' : ''}{label}</li>)}</ol>
     </> : <p>No active delivery.</p>}

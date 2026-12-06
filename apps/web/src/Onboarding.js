@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import usePartner from '@foodmind/mobile/src/components/partner/usePartner';
 import useRider from '@foodmind/mobile/src/components/rider/useRider';

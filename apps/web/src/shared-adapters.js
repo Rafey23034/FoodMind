@@ -1,19 +1,41 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material';
 import NativeFrame from '../../mobile/src/components/ScreenFrame.js';
-import { Modal } from './browser';
+import { FM_COLORS, PageTitleHeader } from './muiTheme';
 
 export const DesktopFrame = createContext(false);
 
 export function ScreenFrame(props) {
   const desktop = useContext(DesktopFrame);
   if (!desktop) return <NativeFrame {...props} />;
-  const { subtitle, right, children, error, footer, onBack, backLabel } = props;
-  return <div className="fw-shared-frame">
-    {subtitle || right || typeof onBack === 'function' ? <div className="fw-row fw-between">{subtitle && <p>{subtitle}</p>}{typeof onBack === 'function' && <button onClick={onBack}>{backLabel || 'Back'}</button>}{right}</div> : null}
-    <div className="fw-shared-content">{children}</div>
-    {error && <p role="alert" className="fw-error">{error}</p>}
-    {footer && <div className="fw-form-footer">{footer}</div>}
-  </div>;
+  const { title, subtitle, right, children, error, footer, onBack, backLabel } = props;
+  return (
+    <Box className="fw-shared-frame" sx={{ maxWidth: 920 }}>
+      {(title || subtitle || right || typeof onBack === 'function') ? (
+        <PageTitleHeader
+          title={title || 'Details'}
+          subtitle={subtitle}
+          actions={
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              {typeof onBack === 'function' ? (
+                <Button variant="outlined" size="small" onClick={onBack}>
+                  {backLabel || 'Back'}
+                </Button>
+              ) : null}
+              {right}
+            </Stack>
+          }
+        />
+      ) : null}
+      <Box className="fw-shared-content">{children}</Box>
+      {error ? (
+        <Alert severity="error" sx={{ mt: 2, borderRadius: '12px' }}>
+          {error}
+        </Alert>
+      ) : null}
+      {footer ? <Box sx={{ mt: 2.5 }}>{footer}</Box> : null}
+    </Box>
+  );
 }
 
 export function confirmAction(options) {
@@ -32,9 +54,32 @@ export function ConfirmationHost() {
     window.addEventListener('foodmind-confirm', show);
     return () => window.removeEventListener('foodmind-confirm', show);
   }, []);
-  if (!pending) return null;
-  return <Modal title={pending.title} onClose={() => setPending(null)}>
-    {pending.message && <p>{pending.message}</p>}
-    <div className="fw-row"><button autoFocus onClick={() => setPending(null)}>Cancel</button><button className="fw-primary" onClick={() => { setPending(null); pending.onConfirm?.(); }}>{pending.confirmLabel || 'Confirm'}</button></div>
-  </Modal>;
+  return (
+    <Dialog open={Boolean(pending)} onClose={() => setPending(null)} maxWidth="xs" fullWidth>
+      <DialogTitle sx={{ fontWeight: 700, color: FM_COLORS.text }}>{pending?.title}</DialogTitle>
+      {pending?.message ? (
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            {pending.message}
+          </Typography>
+        </DialogContent>
+      ) : null}
+      <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+        <Button variant="outlined" autoFocus onClick={() => setPending(null)}>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          color="primary"
+          onClick={() => {
+            const action = pending?.onConfirm;
+            setPending(null);
+            action?.();
+          }}
+        >
+          {pending?.confirmLabel || 'Confirm'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
 }

@@ -24,8 +24,8 @@ Follow the [local Firebase demo setup](../../docs/implementation/DEMO_SETUP.md) 
 - Onboarding files and delivery proof can be picked or dropped. They stay in browser storage as in the existing preview workflow; no upload or new permissions are required. The app has no camera capture, QR scan, passkey, contact access, or native sharing action. The header notification panel summarizes current updates rather than claiming to be a persistent inbox.
 - Keep Mapbox and Gemini tokens on the API server. The three authenticated role portals use the shared Firestore subscription manager. Saved data and local sample records are specific to each browser; sharing a URL does not share the underlying local record.
 
-## Deployment and fallback
+## Deployment
 
 Set `EXPO_PUBLIC_API_URL` to the browser-reachable API origin in `apps/web/.env` (or in the build environment). Use an HTTPS API URL when serving the site over HTTPS. `npm run web:build` writes `apps/web/dist/`. Serve assets as files and rewrite app-page requests such as `/orders/42/track` to `index.html` so bookmarks and reloads work. `/api` requests go to your existing API; do not rewrite them to HTML. Firestore uses its own SDK connection.
 
-Set `EXPO_PUBLIC_WEB_DESKTOP_ENABLED=false` and restart the dev server or rebuild to use the previous browser layout. Desktop-specific code stays in `apps/web`; reused role actions and validation remain sourced from the shared mobile application.
+The web app has one layout (the Material UI desktop layout in `apps/web/src`); the old phone-width browser fallback and its `EXPO_PUBLIC_WEB_DESKTOP_ENABLED` switch were removed.

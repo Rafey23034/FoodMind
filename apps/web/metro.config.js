@@ -1,6 +1,8 @@
 const path = require('node:path');
 const config = require('../mobile/configure-metro')(__dirname);
 const resolve = config.resolver.resolveRequest;
+// The few mobile screens the web still reuses import these two mobile helpers. On the web build they get the desktop versions
+// below instead (a dialog and a page heading that suit a wide screen). shared-adapters.js is excluded so it can still reach the originals.
 const overrides = {
   [path.join(__dirname, '../mobile/src/components/ScreenFrame.js')]: 'ScreenFrame.js',
   [path.join(__dirname, '../mobile/src/utils/confirm.js')]: 'confirm.js',
