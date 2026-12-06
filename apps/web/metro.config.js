@@ -1,11 +1,13 @@
 const path = require('node:path');
-const config = require('../mobile/configure-metro')(__dirname);
+// Same build setup as the mobile app (also handles .svg files); it lives in the shared package.
+const config = require('@foodmind/ui/metro/configure')(__dirname);
 const resolve = config.resolver.resolveRequest;
-// The few mobile screens the web still reuses import these two mobile helpers. On the web build they get the desktop versions
-// below instead (a dialog and a page heading that suit a wide screen). shared-adapters.js is excluded so it can still reach the originals.
+const ui = path.join(__dirname, '../../packages/ui/src');
+// The few shared screens the web still reuses import these two helpers. On the web build they get the desktop versions in
+// apps/web/src instead (a dialog and a page heading that suit a wide screen). shared-adapters.js is excluded so it can still reach the originals.
 const overrides = {
-  [path.join(__dirname, '../mobile/src/components/ScreenFrame.js')]: 'ScreenFrame.js',
-  [path.join(__dirname, '../mobile/src/utils/confirm.js')]: 'confirm.js',
+  [path.join(ui, 'components/ScreenFrame.js')]: 'ScreenFrame.js',
+  [path.join(ui, 'utils/confirm.js')]: 'confirm.js',
 };
 config.resolver.resolveRequest = (context, name, platform) => {
   const result = (resolve || context.resolveRequest)(context, name, platform);

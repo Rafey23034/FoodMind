@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { realtimeQueries } from '@foodmind/core/src/services/realtime/queries';
-import { useRealtimeQuery } from './useRealtime';
+import { useRealtimeQuery } from '@foodmind/ui/src/hooks/useRealtime';
 
 const NONE = Object.freeze([]);
 

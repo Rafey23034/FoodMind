@@ -7,10 +7,10 @@ import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
 import { faCartShopping } from '@fortawesome/free-solid-svg-icons';
 import HomeIcon from './icons/HomeIcon';
 import SearchTabIcon from './icons/SearchTabIcon';
-import { routes } from '../navigation/routes';
-import { selectCartCount } from '../redux/cartSlice';
-import { initials as toInitials } from '../utils/format';
-import { COLORS } from '../theme/colors';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { selectCartCount } from '@foodmind/ui/src/redux/cartSlice';
+import { initials as toInitials } from '@foodmind/ui/src/utils/format';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 const Tab = createBottomTabNavigator();
 

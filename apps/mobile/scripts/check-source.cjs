@@ -7,7 +7,9 @@ function filesIn(folder) {
   return fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
     ? filesIn(path.join(folder, entry.name)) : [path.join(folder, entry.name)]);
 }
-const files = filesIn(path.join(root, 'src')).filter(file => file.endsWith('.js'));
+// The mobile app's own code and the shared screens/components that moved to packages/ui.
+const folders = [path.join(root, 'src'), path.join(root, '..', '..', 'packages', 'ui', 'src')];
+const files = folders.flatMap(filesIn).filter(file => file.endsWith('.js'));
 const errors = [];
 function checkImport(file, value) {
   if (!value.startsWith('.')) return;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, View, Text, TextInput, StyleSheet } from 'react-native';
-import SearchIcon from '../assets/icons/search-icon.svg';
-import { COLORS } from '../theme/colors';
+import SearchIcon from '@foodmind/ui/src/assets/icons/search-icon.svg';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 const SearchBar = ({ placeholder, rightIcon, value, onChangeText, onPressRightIcon }) => {
   return (

@@ -166,3 +166,19 @@ Scope: bring the MUI desktop redesign (built on the old pre-Firebase tree) into 
 - Cart note is kept in memory (as on mobile): a full page reload before checkout loses it.
 - The web still reuses 49 mobile paths (screens such as Rewards/Help/Profile/onboarding, `usePartner`, `useRider`, realtime hooks, data helpers) and a build-time file swap in `apps/web/metro.config.js`. Moving those shared pieces into `packages/ui` / `packages/core` (so the apps depend only on the packages) is the next DRY step and touches mobile imports and tests, so it was not done here.
 - Delivery-proof photos in the rider UI are still local only; the new `POST /uploads/images?kind=proof` endpoint is not wired in.
+### 2026-12-06 - Shared code moved to `packages/ui`, cart saved in Firebase, dispatch re-offer fix
+Scope: remove the web-to-mobile dependency, persist the cart per customer, fix the single-rider dispatch dead end.
+
+**What changed**
+- 144 files that both apps use (screens, components, hooks, services, Redux compat modules, data, assets, theme) moved from `apps/mobile/src` to `packages/ui/src` with their relative layout kept; the Metro and Babel setup moved to `packages/ui/metro/`. `apps/web` no longer depends on `@foodmind/mobile`; mobile keeps only `App.js`, navigation and mobile-only screens/components. `scripts/check-web-core-boundary.cjs` now fails on any import between apps, or from a package into an app (a deliberate violation was caught, then removed).
+- Cart: the customer's cart is stored in Firestore `carts/{uid}` through `GET/PUT/DELETE /api/v1/cart` (customer role). The client saves (debounced, and when the app goes to the background) only after the server cart was loaded successfully; a non-empty server cart wins on sign-in; an empty one is filled from a non-empty local cart.
+- Dispatch: a rider who declined is never re-offered the order; a rider whose offer only expired is tried again after the riders who had no offer yet, once `OFFER_REOFFER_AFTER_S` (default 60) has passed.
+- New `docs/implementation/ENVIRONMENT.md` explains the `.env` files and what sharing them shares.
+
+**Evidence**
+- `npm run check` 175 files OK; boundary check OK (309 files); `node --test packages/core/tests` 48/48; `npm run test:api` 67 tests, 47 pass, 0 fail, 20 skipped (emulator-only); mobile Jest 28 suites / 476 tests; `npm run test:emulator` 278/278 (includes `cart.test.js` 5, dispatch 19; cart and dispatch tests were red before the code).
+- Web export builds (4.6 MB JS); Android export bundles (1607 modules, Hermes bytecode 6.8 MB), so both apps resolve the moved files.
+- Live `foodmind-d01fc` through the production web export and a real browser: demo customer added a dish, the server cart showed it, and a fresh browser profile (empty local storage) that signed in got the same item back in the header and cart page. The test cart was cleared afterwards.
+
+**Not verified**
+- Native app on a device/emulator (only a bundle export). No automated web UI tests. The cart note is still in memory. Dispatch re-offer was tested on the emulator, not live.

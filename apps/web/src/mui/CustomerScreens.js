@@ -73,11 +73,11 @@ import {
   syncVouchers,
   userKey,
 } from '@foodmind/core';
-import { CHAT_STARTERS, historyForServer, localChatReply } from '@foodmind/mobile/src/data/aiChat';
-import { requestAIChat } from '@foodmind/mobile/src/services/aiRecommendations';
-import { searchDishes } from '@foodmind/mobile/src/data/discovery';
-import { getFoodPhoto } from '@foodmind/mobile/src/data/foodPhotos';
-import { restaurantPhotos } from '@foodmind/mobile/src/data/restaurantPhotos';
+import { CHAT_STARTERS, historyForServer, localChatReply } from '@foodmind/ui/src/data/aiChat';
+import { requestAIChat } from '@foodmind/ui/src/services/aiRecommendations';
+import { searchDishes } from '@foodmind/ui/src/data/discovery';
+import { getFoodPhoto } from '@foodmind/ui/src/data/foodPhotos';
+import { restaurantPhotos } from '@foodmind/ui/src/data/restaurantPhotos';
 import { Link, useBrowser } from '../browser';
 import { useFilters } from '../DataTable';
 import { confirmAction } from '../shared-adapters';
@@ -89,7 +89,7 @@ import {
   StatusPill,
   StitchToast,
 } from '../muiTheme';
-import LiveOrderMap from '@foodmind/mobile/src/components/map/LiveOrderMap';
+import LiveOrderMap from '@foodmind/ui/src/components/map/LiveOrderMap';
 
 const esc = encodeURIComponent;
 const chats = new Map();

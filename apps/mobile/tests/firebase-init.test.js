@@ -22,7 +22,7 @@ beforeEach(() => {
 describe('public config', () => {
   test('targets project foodmind-d01fc and needs only the API key from the environment', () => {
     process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'test-key';
-    const { firebaseConfig, isFirebaseConfigured } = require('../src/services/firebaseConfig');
+    const { firebaseConfig, isFirebaseConfigured } = require('@foodmind/ui/src/services/firebaseConfig');
     expect(firebaseConfig).toMatchObject({
       apiKey: 'test-key', projectId: 'foodmind-d01fc', authDomain: 'foodmind-d01fc.firebaseapp.com',
       appId: '1:347353228551:web:20dcec2e48d64752af51a2', messagingSenderId: '347353228551',
@@ -31,13 +31,13 @@ describe('public config', () => {
   });
 
   test('without an API key (and no emulator) sign-in is reported as not configured', () => {
-    const { isFirebaseConfigured } = require('../src/services/firebaseConfig');
+    const { isFirebaseConfigured } = require('@foodmind/ui/src/services/firebaseConfig');
     expect(isFirebaseConfigured()).toBe(false);
   });
 
   test('the emulator needs no real key, and its URL accepts true, host:port or a full URL', () => {
     process.env.EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR = 'true';
-    const { authEmulatorUrl, isFirebaseConfigured } = require('../src/services/firebaseConfig');
+    const { authEmulatorUrl, isFirebaseConfigured } = require('@foodmind/ui/src/services/firebaseConfig');
     expect(isFirebaseConfigured()).toBe(true);
     expect(authEmulatorUrl('true')).toBe('http://127.0.0.1:9099');
     expect(authEmulatorUrl('10.0.2.2:9099')).toBe('http://10.0.2.2:9099');
@@ -50,7 +50,7 @@ describe('public config', () => {
 describe('platform initialisation', () => {
   test('React Native keeps the session in AsyncStorage and creates the app and auth once', () => {
     process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'test-key';
-    const { getFirebaseAuth } = require('../src/services/firebase.native');
+    const { getFirebaseAuth } = require('@foodmind/ui/src/services/firebase.native');
     const first = getFirebaseAuth();
     expect(getFirebaseAuth()).toBe(first);
     expect(appSdk.initializeApp).toHaveBeenCalledTimes(1);
@@ -62,13 +62,13 @@ describe('platform initialisation', () => {
   test('React Native reuses an auth instance that was already initialised (fast refresh)', () => {
     process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'test-key';
     authSdk.initializeAuth.mockImplementationOnce(() => { throw Object.assign(new Error('x'), { code: 'auth/already-initialized' }); });
-    const { getFirebaseAuth } = require('../src/services/firebase.native');
+    const { getFirebaseAuth } = require('@foodmind/ui/src/services/firebase.native');
     expect(getFirebaseAuth().kind).toBe('default');
   });
 
   test('the browser uses local persistence', () => {
     process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'test-key';
-    const { getFirebaseAuth } = require('../src/services/firebase.web');
+    const { getFirebaseAuth } = require('@foodmind/ui/src/services/firebase.web');
     getFirebaseAuth();
     expect(authSdk.getAuth).toHaveBeenCalledTimes(1);
     expect(authSdk.setPersistence).toHaveBeenCalledWith(expect.anything(), authSdk.browserLocalPersistence);
@@ -76,7 +76,7 @@ describe('platform initialisation', () => {
 
   test('the emulator is connected when configured', () => {
     process.env.EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR = 'true';
-    const { getFirebaseAuth } = require('../src/services/firebase.web');
+    const { getFirebaseAuth } = require('@foodmind/ui/src/services/firebase.web');
     const auth = getFirebaseAuth();
     expect(authSdk.connectAuthEmulator).toHaveBeenCalledWith(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   });
@@ -84,11 +84,11 @@ describe('platform initialisation', () => {
 
 describe('mobile auth service wiring', () => {
   test('sign-in reports a service error when Firebase is not configured, without loading the SDK', async () => {
-    const { authService } = require('../src/services/auth');
+    const { authService } = require('@foodmind/ui/src/services/auth');
     await expect(Promise.resolve().then(() => authService.signIn({ email: 'a@example.com', password: 'secret1' })))
       .rejects.toMatchObject({ kind: 'service' });
     expect(authSdk.initializeAuth).not.toHaveBeenCalled();
-    const { hasApiSession, getCachedIdToken } = require('../src/services/api');
+    const { hasApiSession, getCachedIdToken } = require('@foodmind/ui/src/services/api');
     expect(hasApiSession()).toBe(false);
     expect(getCachedIdToken()).toBeNull();
   });

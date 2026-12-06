@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useDispatch } from 'react-redux';
-import PartnerLayout from '../../components/partner/PartnerLayout';
-import usePartner from '../../components/partner/usePartner';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import { Notice, ui } from '../../components/customer/ui';
-import { savePartnerDocument, addPartnerPhotos, removePartnerPhoto, savePartnerProfile } from '../../redux/partnerSlice';
-import { savePartnerStoreProfile, submitPartnerApplication } from '../../redux/apiThunks';
-import { choosePartnerDocument, choosePartnerPhotos, fileSize } from '../../utils/partnerMedia';
-import { validateRestaurant } from '../../data/partnerOrders';
-import { routes } from '../../navigation/routes';
-import { openPartnerTab } from '../../navigation/partnerNavigation';
-import { COLORS } from '../../theme/colors';
+import PartnerLayout from '@foodmind/ui/src/components/partner/PartnerLayout';
+import usePartner from '@foodmind/ui/src/components/partner/usePartner';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import { Notice, ui } from '@foodmind/ui/src/components/customer/ui';
+import { savePartnerDocument, addPartnerPhotos, removePartnerPhoto, savePartnerProfile } from '@foodmind/ui/src/redux/partnerSlice';
+import { savePartnerStoreProfile, submitPartnerApplication } from '@foodmind/ui/src/redux/apiThunks';
+import { choosePartnerDocument, choosePartnerPhotos, fileSize } from '@foodmind/ui/src/utils/partnerMedia';
+import { validateRestaurant } from '@foodmind/ui/src/data/partnerOrders';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { openPartnerTab } from '@foodmind/ui/src/navigation/partnerNavigation';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 const documents = [['license', 'Business license', 'PDF or clear image'], ['cnic', 'Owner CNIC', 'A PDF or image with front and back'], ['logo', 'Restaurant logo', 'Choose an image']];
 export default function PartnerDocumentsScreen({ navigation }) {

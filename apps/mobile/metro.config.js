@@ -1,1 +1,1 @@
-module.exports = require('./configure-metro')(__dirname);
+module.exports = require('@foodmind/ui/metro/configure')(__dirname);

@@ -1,6 +1,6 @@
-import { getMapboxToken } from '../src/components/map/mapConfig';
-import { buildRouteMapModel, buildStaticMapUrl, describeRouteMap } from '../src/components/map/routeMapModel';
-import { routeMapPropsFromOrder } from '../src/components/map/trackingToRouteMap';
+import { getMapboxToken } from '@foodmind/ui/src/components/map/mapConfig';
+import { buildRouteMapModel, buildStaticMapUrl, describeRouteMap } from '@foodmind/ui/src/components/map/routeMapModel';
+import { routeMapPropsFromOrder } from '@foodmind/ui/src/components/map/trackingToRouteMap';
 
 const NOW = Date.parse('2026-12-06T10:00:00.000Z');
 const pickup = { lat: 31.47, lng: 74.27, label: 'Karahi House', address: 'Gulberg' };

@@ -1,4 +1,4 @@
-import { ApiError, api, apiRequest, hasApiSession, orderMapSource, setTokenProvider } from '../src/services/api';
+import { ApiError, api, apiRequest, hasApiSession, orderMapSource, setTokenProvider } from '@foodmind/ui/src/services/api';
 
 const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 

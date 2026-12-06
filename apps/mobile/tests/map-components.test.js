@@ -1,11 +1,11 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { Image } from 'react-native';
-import RouteMapGeneric from '../src/components/map/RouteMap';
-import RouteMapNative from '../src/components/map/RouteMap.native';
-import RouteMapWeb from '../src/components/map/RouteMap.web';
-import RouteMapFallback from '../src/components/map/RouteMapFallback';
-import { buildRouteMapModel } from '../src/components/map/routeMapModel';
+import RouteMapGeneric from '@foodmind/ui/src/components/map/RouteMap';
+import RouteMapNative from '@foodmind/ui/src/components/map/RouteMap.native';
+import RouteMapWeb from '@foodmind/ui/src/components/map/RouteMap.web';
+import RouteMapFallback from '@foodmind/ui/src/components/map/RouteMapFallback';
+import { buildRouteMapModel } from '@foodmind/ui/src/components/map/routeMapModel';
 import { fakeDom, fakeMapbox } from './mapFakes';
 
 const pickup = { lat: 31.47, lng: 74.27, label: 'Karahi House', address: 'Gulberg, Lahore' };

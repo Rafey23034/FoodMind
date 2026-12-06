@@ -1,7 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import BottomTabs from '../components/BottomTabs';
-import { routes } from './routes';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 import HomeScreen from '../screens/customer/HomeScreen';
 import SearchScreen from '../screens/customer/SearchScreen';
 import OrdersScreen from '../screens/customer/OrdersScreen';
@@ -15,14 +15,14 @@ import AddressBookScreen from '../screens/customer/AddressBookScreen';
 import SettingsScreen from '../screens/customer/SettingsScreen';
 import NoMatchScreen from '../screens/customer/NoMatchScreen';
 import CompareDishesScreen from '../screens/customer/CompareDishesScreen';
-import OrderPlacedScreen from '../screens/customer/OrderPlacedScreen';
+import OrderPlacedScreen from '@foodmind/ui/src/screens/customer/OrderPlacedScreen';
 import TrackOrderScreen from '../screens/customer/TrackOrderScreen';
-import OrderDetailsScreen from '../screens/customer/OrderDetailsScreen';
-import RateOrderScreen from '../screens/customer/RateOrderScreen';
-import RewardsScreen from '../screens/customer/RewardsScreen';
-import EditProfileScreen from '../screens/customer/EditProfileScreen';
+import OrderDetailsScreen from '@foodmind/ui/src/screens/customer/OrderDetailsScreen';
+import RateOrderScreen from '@foodmind/ui/src/screens/customer/RateOrderScreen';
+import RewardsScreen from '@foodmind/ui/src/screens/customer/RewardsScreen';
+import EditProfileScreen from '@foodmind/ui/src/screens/customer/EditProfileScreen';
 import MyReviewsScreen from '../screens/customer/MyReviewsScreen';
-import HelpSupportScreen from '../screens/customer/HelpSupportScreen';
+import HelpSupportScreen from '@foodmind/ui/src/screens/customer/HelpSupportScreen';
 
 const Stack = createNativeStackNavigator();
 const sharedScreens = [

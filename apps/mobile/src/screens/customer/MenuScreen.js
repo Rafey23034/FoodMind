@@ -1,9 +1,9 @@
 import React from 'react';
 import { useDispatch } from 'react-redux';
 import ProfileScreen from './ProfileScreen';
-import { signOut } from '../../redux/session';
-import { routes } from '../../navigation/routes';
-import { confirmLogout } from '../../utils/confirm';
+import { signOut } from '@foodmind/ui/src/redux/session';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { confirmLogout } from '@foodmind/ui/src/utils/confirm';
 
 // The Profile tab root. Order history lives in the profile; Cart has its own bottom tab.
 const DESTINATIONS = {

@@ -31,7 +31,7 @@ beforeEach(() => {
 
 describe('query building', () => {
   test('translates a plain spec into SDK constraints (document id, ordering, limit)', () => {
-    const { buildQuery } = require('../src/services/firestoreAdapter');
+    const { buildQuery } = require('@foodmind/ui/src/services/firestoreAdapter');
     const db = { name: 'db' };
     buildQuery(db, { path: 'orders', where: [{ field: 'customerId', op: '==', value: 'u1' }, { field: '__name__', op: '==', value: 'o1' }], orderBy: [{ field: 'createdAt', direction: 'desc' }], limit: 5 });
     expect(sdk.collection).toHaveBeenCalledWith(db, 'orders');
@@ -43,7 +43,7 @@ describe('query building', () => {
   });
 
   test('a spec without constraints reads the whole collection, and group specs use collectionGroup', () => {
-    const { buildQuery } = require('../src/services/firestoreAdapter');
+    const { buildQuery } = require('@foodmind/ui/src/services/firestoreAdapter');
     expect(buildQuery({}, { path: 'restaurants' })).toEqual({ kind: 'collection', path: 'restaurants' });
     expect(buildQuery({}, { path: 'menuItems', group: true }).kind).toBe('group');
   });
@@ -51,7 +51,7 @@ describe('query building', () => {
 
 describe('adapter subscription', () => {
   test('hands the manager plain documents, cache metadata and errors, and returns the SDK unsubscribe', () => {
-    const { createFirestoreAdapter } = require('../src/services/firestoreAdapter');
+    const { createFirestoreAdapter } = require('@foodmind/ui/src/services/firestoreAdapter');
     const unsubscribe = jest.fn();
     sdk.onSnapshot.mockImplementation((target, options, next, error) => { sdk.onSnapshot.handlers = { next, error }; return unsubscribe; });
 
@@ -73,7 +73,7 @@ describe('adapter subscription', () => {
 
 describe('platform initialisation', () => {
   test('React Native uses the in-memory cache with long-polling detection and shares the auth app', () => {
-    const { getFirestoreAdapter, getFirestoreDb } = require('../src/services/firestore.native');
+    const { getFirestoreAdapter, getFirestoreDb } = require('@foodmind/ui/src/services/firestore.native');
     const db = getFirestoreDb();
     expect(getFirestoreDb()).toBe(db);
     expect(getFirestoreAdapter()).toBe(getFirestoreAdapter());
@@ -84,36 +84,36 @@ describe('platform initialisation', () => {
   });
 
   test('the browser uses the in-memory cache too (no IndexedDB left behind on shared devices)', () => {
-    const { getFirestoreDb } = require('../src/services/firestore.web');
+    const { getFirestoreDb } = require('@foodmind/ui/src/services/firestore.web');
     getFirestoreDb();
     expect(sdk.initializeFirestore).toHaveBeenCalledWith(expect.anything(), { localCache: { kind: 'memory' } });
     expect(require('firebase/auth').getAuth).toHaveBeenCalledTimes(1);
   });
 
   test('the fallback entry initialises like the browser', () => {
-    const { getFirestoreDb } = require('../src/services/firestore');
+    const { getFirestoreDb } = require('@foodmind/ui/src/services/firestore');
     expect(getFirestoreDb().kind).toBe('initialized');
   });
 
   test('fast refresh: an already initialised Firestore is reused', () => {
     sdk.initializeFirestore.mockImplementationOnce(() => { throw Object.assign(new Error('already'), { code: 'failed-precondition' }); });
-    const { getFirestoreDb } = require('../src/services/firestore.web');
+    const { getFirestoreDb } = require('@foodmind/ui/src/services/firestore.web');
     expect(getFirestoreDb().kind).toBe('default');
   });
 
   test('other initialisation errors are not swallowed', () => {
     sdk.initializeFirestore.mockImplementationOnce(() => { throw Object.assign(new Error('boom'), { code: 'internal' }); });
-    const { getFirestoreDb } = require('../src/services/firestore.web');
+    const { getFirestoreDb } = require('@foodmind/ui/src/services/firestore.web');
     expect(() => getFirestoreDb()).toThrow('boom');
   });
 
   test('the emulator is connected when configured, accepting true, host:port and URLs', () => {
     process.env.EXPO_PUBLIC_FIRESTORE_EMULATOR = '10.0.2.2:8085';
-    const { getFirestoreDb } = require('../src/services/firestore.web');
+    const { getFirestoreDb } = require('@foodmind/ui/src/services/firestore.web');
     const db = getFirestoreDb();
     expect(sdk.connectFirestoreEmulator).toHaveBeenCalledWith(db, '10.0.2.2', 8085);
 
-    const { firestoreEmulatorTarget } = require('../src/services/firestoreConfig');
+    const { firestoreEmulatorTarget } = require('@foodmind/ui/src/services/firestoreConfig');
     expect(firestoreEmulatorTarget('true')).toEqual({ host: '127.0.0.1', port: 8080 });
     expect(firestoreEmulatorTarget('http://192.168.1.20:8081/')).toEqual({ host: '192.168.1.20', port: 8081 });
     expect(firestoreEmulatorTarget('localhost')).toEqual({ host: 'localhost', port: 8080 });

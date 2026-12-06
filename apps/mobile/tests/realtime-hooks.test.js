@@ -9,11 +9,11 @@ import { reducer as orders } from '@foodmind/core/src/redux/ordersSlice';
 import { createFakeAdapter, orderDoc, customer, partner, rider } from './realtime-fake-adapter';
 
 const mockAdapter = { current: null };
-jest.mock('../src/services/firestore', () => ({ getFirestoreAdapter: () => mockAdapter.current }));
+jest.mock('@foodmind/ui/src/services/firestore', () => ({ getFirestoreAdapter: () => mockAdapter.current }));
 
-const { getRealtimeManager, attachRealtime, configureRealtimeSinks } = require('../src/services/firestoreRealtime');
-const { useOrders, useOrder, useRiderOffers, useDeliveryLocation } = require('../src/hooks/useRealtimeOrders');
-const { useActiveRestaurants, useRestaurantMenu } = require('../src/hooks/useRealtimeCatalog');
+const { getRealtimeManager, attachRealtime, configureRealtimeSinks } = require('@foodmind/ui/src/services/firestoreRealtime');
+const { useOrders, useOrder, useRiderOffers, useDeliveryLocation } = require('@foodmind/ui/src/hooks/useRealtimeOrders');
+const { useActiveRestaurants, useRestaurantMenu } = require('@foodmind/ui/src/hooks/useRealtimeCatalog');
 
 let adapter;
 let store;
@@ -237,7 +237,7 @@ describe('availability', () => {
     jest.isolateModules(() => {
       delete process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
       delete process.env.EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR;
-      const { isRealtimeAvailable, startRealtimeForUser } = require('../src/services/firestoreRealtime');
+      const { isRealtimeAvailable, startRealtimeForUser } = require('@foodmind/ui/src/services/firestoreRealtime');
       expect(isRealtimeAvailable()).toBe(false);
       expect(startRealtimeForUser(customer, store)).toBe(false);
     });

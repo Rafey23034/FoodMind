@@ -1,4 +1,4 @@
-import { createSimulationSource, SIMULATION_LABEL } from '../src/services/location/simulationSource';
+import { createSimulationSource, SIMULATION_LABEL } from '@foodmind/ui/src/services/location/simulationSource';
 
 const PICKUP = { lat: 31.5, lng: 74.3 };
 const DROPOFF = { lat: 31.509, lng: 74.3 };

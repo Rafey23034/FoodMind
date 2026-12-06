@@ -1,27 +1,28 @@
+const { sharedOrMobile } = require('./sharedModule');
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import authReducer, { login } from '../src/redux/authSlice';
-import cartReducer, { addItem } from '../src/redux/cartSlice';
-import ordersReducer, { mergeOrders } from '../src/redux/ordersSlice';
-import addressesReducer, { saveAddress } from '../src/redux/addressesSlice';
-import menuReducer from '../src/redux/menuSlice';
-import customerReducer from '../src/redux/customerSlice';
-import { dishes, makeCartItem } from '../src/data/catalog';
-import { routes } from '../src/navigation/routes';
+import authReducer, { login } from '@foodmind/ui/src/redux/authSlice';
+import cartReducer, { addItem } from '@foodmind/ui/src/redux/cartSlice';
+import ordersReducer, { mergeOrders } from '@foodmind/ui/src/redux/ordersSlice';
+import addressesReducer, { saveAddress } from '@foodmind/ui/src/redux/addressesSlice';
+import menuReducer from '@foodmind/ui/src/redux/menuSlice';
+import customerReducer from '@foodmind/ui/src/redux/customerSlice';
+import { dishes, makeCartItem } from '@foodmind/ui/src/data/catalog';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 import AIScreen from '../src/screens/customer/AIScreen';
-import * as apiConfig from '../src/services/api';
+import * as apiConfig from '@foodmind/ui/src/services/api';
 
-jest.mock('../src/services/api', () => {
-  const actual = jest.requireActual('../src/services/api');
+jest.mock('@foodmind/ui/src/services/api', () => {
+  const actual = jest.requireActual('@foodmind/ui/src/services/api');
   const fns = names => Object.fromEntries(names.map(name => [name, jest.fn()]));
   return { ...actual, __esModule: true, hasApiSession: jest.fn(() => false), api: { ...actual.api, orders: { ...actual.api.orders, ...fns(['quote', 'create', 'review', 'editReview']) } } };
 });
 import CheckoutScreen from '../src/screens/customer/CheckoutScreen';
-import RateOrderScreen from '../src/screens/customer/RateOrderScreen';
+import RateOrderScreen from '@foodmind/ui/src/screens/customer/RateOrderScreen';
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -55,14 +56,14 @@ test.each([
   'NoMatchScreen', 'AIScreen', 'CompareDishesScreen', 'OrderPlacedScreen', 'TrackOrderScreen',
   'OrderDetailsScreen', 'RateOrderScreen', 'RewardsScreen', 'EditProfileScreen', 'MyReviewsScreen', 'HelpSupportScreen',
 ])('%s renders with saved frontend data', async name => {
-  const Screen = require(`../src/screens/customer/${name}`).default;
+  const Screen = require(sharedOrMobile(`screens/customer/${name}`)).default;
   const { tree } = await mount(Screen, setupStore(), { orderId: order.id });
   expect(tree.toJSON()).toBeTruthy();
   await cleanup(tree);
 });
 
 test.each(['OrderPlacedScreen', 'TrackOrderScreen', 'OrderDetailsScreen', 'RateOrderScreen'])('%s handles missing route data safely', async name => {
-  const Screen = require(`../src/screens/customer/${name}`).default;
+  const Screen = require(sharedOrMobile(`screens/customer/${name}`)).default;
   const { tree } = await mount(Screen);
   expect(tree.toJSON()).toBeTruthy();
   await cleanup(tree);

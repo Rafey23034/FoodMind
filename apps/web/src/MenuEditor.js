@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import FoodThumbnail from '@foodmind/mobile/src/components/FoodThumbnail';
+import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
 import { archivePartnerMenuItem, savePartnerMenuItem, selectMenuCategories, selectMenuItems } from '@foodmind/core';
 import { Link, useBrowser } from './browser';
 import { confirmAction } from './shared-adapters';

@@ -1,13 +1,13 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { resetSearch } from '../../navigation/customerNavigation';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import Icon from '../../components/Icon';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import { ui } from '../../components/customer/ui';
-import { routes } from '../../navigation/routes';
-import { COLORS } from '../../theme/colors';
+import { resetSearch } from '@foodmind/ui/src/navigation/customerNavigation';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import Icon from '@foodmind/ui/src/components/Icon';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import { ui } from '@foodmind/ui/src/components/customer/ui';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export function NoMatchContent({ query, onReset, onAskAI }) {
   return <View style={styles.content}>

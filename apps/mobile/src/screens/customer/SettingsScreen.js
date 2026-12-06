@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import { ui } from '../../components/customer/ui';
-import { signOut } from '../../redux/session';
-import { selectCustomer } from '../../redux/customerSlice';
-import { saveCustomerSettings } from '../../redux/apiThunks';
-import { selectUserAddresses } from '../../redux/addressesSlice';
-import { useCustomerPreview } from '../../navigation/PreviewContext';
-import { routes } from '../../navigation/routes';
-import { confirmLogout } from '../../utils/confirm';
-import { plural } from '../../utils/format';
-import { COLORS } from '../../theme/colors';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import { ui } from '@foodmind/ui/src/components/customer/ui';
+import { signOut } from '@foodmind/ui/src/redux/session';
+import { selectCustomer } from '@foodmind/ui/src/redux/customerSlice';
+import { saveCustomerSettings } from '@foodmind/ui/src/redux/apiThunks';
+import { selectUserAddresses } from '@foodmind/ui/src/redux/addressesSlice';
+import { useCustomerPreview } from '@foodmind/ui/src/navigation/PreviewContext';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { confirmLogout } from '@foodmind/ui/src/utils/confirm';
+import { plural } from '@foodmind/ui/src/utils/format';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export default function SettingsScreen({ navigation }) {
   const dispatch = useDispatch();

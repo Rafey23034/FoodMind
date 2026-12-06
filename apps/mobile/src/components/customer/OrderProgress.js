@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import AppText from '../AppText';
-import { COLORS } from '../../theme/colors';
+import AppText from '@foodmind/ui/src/components/AppText';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export const ORDER_STAGES = ['Confirmed', 'Preparing', 'On the way', 'Delivered'];
 // Completed steps show a tick, the current step a filled dot, future steps an empty dot.

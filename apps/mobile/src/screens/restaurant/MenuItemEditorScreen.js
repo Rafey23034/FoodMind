@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import PartnerLayout from '../../components/partner/PartnerLayout';
-import AppButton from '../../components/AppButton';
-import AppInput from '../../components/AppInput';
-import AppText from '../../components/AppText';
-import { Chip, EmptyState, ui } from '../../components/customer/ui';
-import { selectMenuItems, selectMenuCategories } from '../../redux/menuSlice';
-import { archivePartnerMenuItem, savePartnerMenuItem } from '../../redux/apiThunks';
-import { getFoodPhoto } from '../../data/foodPhotos';
-import { confirmAction } from '../../utils/confirm';
-import { COLORS } from '../../theme/colors';
-import { RADIUS } from '../../theme/spacing';
+import PartnerLayout from '@foodmind/ui/src/components/partner/PartnerLayout';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import AppInput from '@foodmind/ui/src/components/AppInput';
+import AppText from '@foodmind/ui/src/components/AppText';
+import { Chip, EmptyState, ui } from '@foodmind/ui/src/components/customer/ui';
+import { selectMenuItems, selectMenuCategories } from '@foodmind/ui/src/redux/menuSlice';
+import { archivePartnerMenuItem, savePartnerMenuItem } from '@foodmind/ui/src/redux/apiThunks';
+import { getFoodPhoto } from '@foodmind/ui/src/data/foodPhotos';
+import { confirmAction } from '@foodmind/ui/src/utils/confirm';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { RADIUS } from '@foodmind/ui/src/theme/spacing';
 
 function SwitchRow({ title, detail, value, onValueChange }) {
   return <View style={ui.between}>

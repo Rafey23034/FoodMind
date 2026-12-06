@@ -56,9 +56,9 @@ import {
   transitionPartnerOrder,
   userKey,
 } from '@foodmind/core';
-import { useOrders } from '@foodmind/mobile/src/hooks/useRealtimeOrders';
-import usePartner from '@foodmind/mobile/src/components/partner/usePartner';
-import { getFoodPhoto } from '@foodmind/mobile/src/data/foodPhotos';
+import { useOrders } from '@foodmind/ui/src/hooks/useRealtimeOrders';
+import usePartner from '@foodmind/ui/src/components/partner/usePartner';
+import { getFoodPhoto } from '@foodmind/ui/src/data/foodPhotos';
 import { Link } from '../browser';
 import DataTable, { FilterPanel, exportCsv, useFilters } from '../DataTable';
 import { confirmAction } from '../shared-adapters';
@@ -70,7 +70,7 @@ import {
   StatusPill,
   StitchToast,
 } from '../muiTheme';
-import LiveOrderMap from '@foodmind/mobile/src/components/map/LiveOrderMap';
+import LiveOrderMap from '@foodmind/ui/src/components/map/LiveOrderMap';
 
 const esc = encodeURIComponent;
 const contains = (query, ...values) => !query?.trim() || values.join(' ').toLowerCase().includes(query.trim().toLowerCase());

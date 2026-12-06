@@ -1,27 +1,28 @@
+const { sharedOrMobile } = require('./sharedModule');
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import auth, { login, logout, updateUser } from '../src/redux/authSlice';
-import cart, { addItem, selectBill, selectCartLines } from '../src/redux/cartSlice';
-import orders, { mergeOrders, selectMyOrders } from '../src/redux/ordersSlice';
-import addresses, { saveAddress } from '../src/redux/addressesSlice';
-import menu, { selectAvailableItems } from '../src/redux/menuSlice';
-import customer from '../src/redux/customerSlice';
-import partner, { loadPartnerExamples } from '../src/redux/partnerSlice';
-import rider, { saveRiderProfile, saveRiderDocument, riderApplicationProblem, selectRiderAccount, setRiderActiveDelivery, setRiderApiOffer, setRiderDeliveries, setRiderOnline, rateRiderDelivery } from '../src/redux/riderSlice';
-import { startSession } from '../src/redux/session';
+import auth, { login, logout, updateUser } from '@foodmind/ui/src/redux/authSlice';
+import cart, { addItem, selectBill, selectCartLines } from '@foodmind/ui/src/redux/cartSlice';
+import orders, { mergeOrders, selectMyOrders } from '@foodmind/ui/src/redux/ordersSlice';
+import addresses, { saveAddress } from '@foodmind/ui/src/redux/addressesSlice';
+import menu, { selectAvailableItems } from '@foodmind/ui/src/redux/menuSlice';
+import customer from '@foodmind/ui/src/redux/customerSlice';
+import partner, { loadPartnerExamples } from '@foodmind/ui/src/redux/partnerSlice';
+import rider, { saveRiderProfile, saveRiderDocument, riderApplicationProblem, selectRiderAccount, setRiderActiveDelivery, setRiderApiOffer, setRiderDeliveries, setRiderOnline, rateRiderDelivery } from '@foodmind/ui/src/redux/riderSlice';
+import { startSession } from '@foodmind/ui/src/redux/session';
 import { configureCoreRedux } from '@foodmind/core';
-import { hydrateStore, startPersistence } from '../src/storage/persistence';
-import { dishes, makeCartItem, formatPrice } from '../src/data/catalog';
-import { searchDishes, matchDishes, restaurantMeetsTime } from '../src/data/discovery';
-import { plural } from '../src/utils/format';
-import { CHAT_STARTERS, LOCAL_SUGGESTIONS, contextualPrompt, historyForServer, localChatReply } from '../src/data/aiChat';
+import { hydrateStore, startPersistence } from '@foodmind/ui/src/storage/persistence';
+import { dishes, makeCartItem, formatPrice } from '@foodmind/ui/src/data/catalog';
+import { searchDishes, matchDishes, restaurantMeetsTime } from '@foodmind/ui/src/data/discovery';
+import { plural } from '@foodmind/ui/src/utils/format';
+import { CHAT_STARTERS, LOCAL_SUGGESTIONS, contextualPrompt, historyForServer, localChatReply } from '@foodmind/ui/src/data/aiChat';
 
-jest.mock('../src/utils/partnerMedia', () => ({ choosePartnerDocument: jest.fn(), choosePartnerPhotos: jest.fn(), fileSize: () => '1 KB' }));
-jest.mock('../src/utils/riderMedia', () => ({ chooseRiderDocument: jest.fn(), chooseRiderProof: jest.fn() }));
+jest.mock('@foodmind/ui/src/utils/partnerMedia', () => ({ choosePartnerDocument: jest.fn(), choosePartnerPhotos: jest.fn(), fileSize: () => '1 KB' }));
+jest.mock('@foodmind/ui/src/utils/riderMedia', () => ({ chooseRiderDocument: jest.fn(), chooseRiderProof: jest.fn() }));
 
 const reducer = { auth, cart, orders, addresses, menu, customer, partner, rider };
 const makeStore = () => configureStore({ reducer });
@@ -238,18 +239,18 @@ const nav = () => ({ navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(),
 const CUSTOMER = ['HomeScreen', 'SearchScreen', 'CartScreen', 'CheckoutScreen', 'DishDetailScreen', 'RestaurantScreen', 'MenuScreen', 'OrdersScreen',
   'OrderDetailsScreen', 'TrackOrderScreen', 'OrderPlacedScreen', 'RateOrderScreen', 'AIScreen', 'CompareDishesScreen',
   'NoMatchScreen', 'SettingsScreen', 'EditProfileScreen', 'RewardsScreen',
-  'MyReviewsScreen', 'HelpSupportScreen', 'AddressBookScreen'].map(name => ['customer', name, () => require(`../src/screens/customer/${name}`).default]);
+  'MyReviewsScreen', 'HelpSupportScreen', 'AddressBookScreen'].map(name => ['customer', name, () => require(sharedOrMobile(`screens/customer/${name}`)).default]);
 const PARTNER = ['PartnerPortalScreen', 'ManageMenu', 'MenuItemEditorScreen', 'PartnerOrdersScreen', 'PartnerNewOrderScreen', 'PartnerPreparingOrderScreen',
   'PartnerOrderStatusScreen', 'PartnerReviewsScreen', 'PartnerStoreScreen', 'EditRestaurantProfileScreen', 'PartnerRegistrationScreen',
-  'PartnerDocumentsScreen', 'PartnerUnderReviewScreen'].map(name => ['partner', name, () => require(`../src/screens/restaurant/${name}`).default]);
+  'PartnerDocumentsScreen', 'PartnerUnderReviewScreen'].map(name => ['partner', name, () => require(sharedOrMobile(`screens/restaurant/${name}`)).default]);
 const RIDER = [['RiderWorkScreens', ['RiderJobsScreen', 'RiderRequestDetailsScreen', 'RiderEarningsScreen', 'RiderHistoryScreen', 'RiderRateScreen', 'RiderProfileScreen']],
   ['RiderDeliveryScreens', ['RiderActiveDeliveryScreen', 'RiderToPickupScreen', 'RiderConfirmPickupScreen', 'RiderToCustomerScreen', 'RiderUpdateStatusScreen', 'RiderProofScreen', 'RiderCompletedScreen', 'RiderSupportScreen']],
   ['RiderRegistrationScreens', ['RiderRegistrationScreen', 'RiderDocumentsScreen', 'RiderUnderReviewScreen', 'RiderEditProfileScreen', 'RiderDocumentsVehicleScreen']]]
-  .flatMap(([file, names]) => names.map(name => ['rider', name, () => require(`../src/screens/rider/${file}`)[name]]));
-const AUTH = [['customer', 'LoginScreen', () => require('../src/screens/auth/LoginScreen').default],
-  ['customer', 'RegisterScreen', () => require('../src/screens/auth/RegisterScreen').default],
-  ['customer', 'SplashScreen', () => require('../src/screens/auth/SplashScreen').default],
-  ['customer', 'RiderWelcomeScreen', () => require('../src/screens/rider/RiderWelcomeScreen').default]];
+  .flatMap(([file, names]) => names.map(name => ['rider', name, () => require(sharedOrMobile(`screens/rider/${file}`))[name]]));
+const AUTH = [['customer', 'LoginScreen', () => require('@foodmind/ui/src/screens/auth/LoginScreen').default],
+  ['customer', 'RegisterScreen', () => require('@foodmind/ui/src/screens/auth/RegisterScreen').default],
+  ['customer', 'SplashScreen', () => require('@foodmind/ui/src/screens/auth/SplashScreen').default],
+  ['customer', 'RiderWelcomeScreen', () => require('@foodmind/ui/src/screens/rider/RiderWelcomeScreen').default]];
 const USERS = { customer: { id: 'uid-c', name: 'Demo Customer', email: 'demo@food.com', role: 'customer', approvalStatus: 'approved' }, partner: { id: 'uid-p', name: 'Demo Owner', email: 'partner@food.com', role: 'partner', approvalStatus: 'approved' }, rider: { id: 'uid-r', name: 'Tariq Mehmood', email: 'rider@food.com', role: 'rider', approvalStatus: 'approved' } };
 
 test.each([...CUSTOMER, ...PARTNER, ...RIDER, ...AUTH])('%s %s shows no stray "\\n" or "/n" text', async (role, name, load) => {
@@ -276,7 +277,7 @@ async function renderRider(Screen, user, params = {}) {
 }
 
 test('the rider jobs screen has no sample offers: it waits for the offer the server dispatches', async () => {
-  const { RiderJobsScreen } = require('../src/screens/rider/RiderWorkScreens');
+  const { RiderJobsScreen } = require('@foodmind/ui/src/screens/rider/RiderWorkScreens');
   const jobs = await renderRider(RiderJobsScreen, USERS.rider);
   expect(jobs.text()).toContain('You are offline');
   expect(jobs.text()).not.toContain('Delivery offers near you');
@@ -286,14 +287,14 @@ test('the rider jobs screen has no sample offers: it waits for the offer the ser
   store.dispatch(startSession(USERS.rider));
   store.dispatch(setRiderOnline({ userKey: USERS.rider.email, online: true }));
   let tree;
-  const { RiderJobsScreen: Jobs } = require('../src/screens/rider/RiderWorkScreens');
+  const { RiderJobsScreen: Jobs } = require('@foodmind/ui/src/screens/rider/RiderWorkScreens');
   await act(async () => { tree = renderer.create(<Provider store={store}><SafeAreaProvider><Jobs navigation={nav()} route={{ params: {} }} /></SafeAreaProvider></Provider>); });
   expect(collectText(tree.toJSON()).join(' ')).toContain('Waiting for an offer');
   await act(async () => tree.unmount());
 });
 
 test('a dispatched offer shows its fixed fee and no bidding, and an expired offer is not shown', async () => {
-  const { RiderRequestDetailsScreen } = require('../src/screens/rider/RiderWorkScreens');
+  const { RiderRequestDetailsScreen } = require('@foodmind/ui/src/screens/rider/RiderWorkScreens');
   const store = makeStore();
   store.dispatch(startSession(USERS.rider));
   store.dispatch(setRiderApiOffer({ userKey: USERS.rider.email, offer: { id: 'offer-1', orderId: 'ord-1234567', restaurantName: 'Urban Bites', restaurantAddress: 'Main Blvd', distanceKm: '1.5', deliveryFee: 330 } }));

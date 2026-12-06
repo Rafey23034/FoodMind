@@ -2,20 +2,20 @@ import React, { useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
-import AppButton from '../../components/AppButton';
+import AppButton from '@foodmind/ui/src/components/AppButton';
 import AppCard from '../../components/AppCard';
-import AppText from '../../components/AppText';
-import Header from '../../components/Header';
-import FoodThumbnail from '../../components/FoodThumbnail';
+import AppText from '@foodmind/ui/src/components/AppText';
+import Header from '@foodmind/ui/src/components/Header';
+import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
 import SearchBar from '../../components/SearchBar';
-import { EmptyState, Notice } from '../../components/customer/ui';
-import { selectMenuItems, selectMenuCategories } from '../../redux/menuSlice';
-import { setPartnerMenuItemAvailability } from '../../redux/apiThunks';
-import { formatPrice } from '../../data/catalog';
-import usePartner from '../../components/partner/usePartner';
-import { plural } from '../../utils/format';
-import { COLORS } from '../../theme/colors';
-import { SPACING, RADIUS } from '../../theme/spacing';
+import { EmptyState, Notice } from '@foodmind/ui/src/components/customer/ui';
+import { selectMenuItems, selectMenuCategories } from '@foodmind/ui/src/redux/menuSlice';
+import { setPartnerMenuItemAvailability } from '@foodmind/ui/src/redux/apiThunks';
+import { formatPrice } from '@foodmind/ui/src/data/catalog';
+import usePartner from '@foodmind/ui/src/components/partner/usePartner';
+import { plural } from '@foodmind/ui/src/utils/format';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { SPACING, RADIUS } from '@foodmind/ui/src/theme/spacing';
 
 // Menu tab root (no back button). Availability is a real switch so its state is obvious at a glance.
 export default function ManageMenuScreen({ onAddItem, onEditItem }) {

@@ -25,8 +25,8 @@ import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import { Image } from 'react-native';
 import { aiPreview, restaurant } from '@foodmind/core';
-import { restaurantPhotos } from '@foodmind/mobile/src/data/restaurantPhotos';
-import { routes } from '@foodmind/mobile/src/navigation/routes';
+import { restaurantPhotos } from '@foodmind/ui/src/data/restaurantPhotos';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 import { Link } from './browser';
 import { FM_COLORS, FoodMindBrandMark, foodmindTheme } from './muiTheme';
 

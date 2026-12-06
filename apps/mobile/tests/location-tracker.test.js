@@ -1,8 +1,8 @@
 import { createLocationThrottle } from '@foodmind/core/src/services/location';
-import { createLocationTracker } from '../src/services/location/tracker';
-import { createGpsSource } from '../src/services/location/gpsSource';
-import { createSimulationSource } from '../src/services/location/simulationSource';
-import { browserGeolocationProvider, expoLocationProvider } from '../src/services/location/providers';
+import { createLocationTracker } from '@foodmind/ui/src/services/location/tracker';
+import { createGpsSource } from '@foodmind/ui/src/services/location/gpsSource';
+import { createSimulationSource } from '@foodmind/ui/src/services/location/simulationSource';
+import { browserGeolocationProvider, expoLocationProvider } from '@foodmind/ui/src/services/location/providers';
 
 const flush = () => new Promise(resolve => jest.requireActual('timers').setImmediate(resolve));
 

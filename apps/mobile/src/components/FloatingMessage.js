@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import AppText from './AppText';
-import { COLORS } from '../theme/colors';
-import { RADIUS } from '../theme/spacing';
+import AppText from '@foodmind/ui/src/components/AppText';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { RADIUS } from '@foodmind/ui/src/theme/spacing';
 
 // A short confirmation toast. It sits above the screen's footer, closes itself, and can offer one action.
 export default function FloatingMessage({ message, onClose, actionLabel, onAction, bottom = 96, duration = 3500 }) {

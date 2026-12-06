@@ -1,24 +1,24 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { openHome } from '../../navigation/customerNavigation';
-import ScreenFrame from '../../components/ScreenFrame';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import Icon from '../../components/Icon';
-import FoodThumbnail from '../../components/FoodThumbnail';
+import { openHome } from '@foodmind/ui/src/navigation/customerNavigation';
+import ScreenFrame from '@foodmind/ui/src/components/ScreenFrame';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import Icon from '@foodmind/ui/src/components/Icon';
+import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
 import PlusIcon from '../../components/icons/PlusIcon';
 import MinusIcon from '../../components/icons/MinusIcon';
-import { BillRow, EmptyState, Notice, ui } from '../../components/customer/ui';
-import { changeQuantity, clearCart, removeItem, selectBill, selectCartCount, selectCartLines } from '../../redux/cartSlice';
-import { selectRestaurantOnline } from '../../redux/partnerSlice';
-import { selectCatalogRestaurant } from '../../redux/menuSlice';
-import { routes } from '../../navigation/routes';
-import { formatPrice } from '../../data/catalog';
-import { confirmAction } from '../../utils/confirm';
-import { plural } from '../../utils/format';
-import { COLORS } from '../../theme/colors';
-import { SPACING, RADIUS } from '../../theme/spacing';
+import { BillRow, EmptyState, Notice, ui } from '@foodmind/ui/src/components/customer/ui';
+import { changeQuantity, clearCart, removeItem, selectBill, selectCartCount, selectCartLines } from '@foodmind/ui/src/redux/cartSlice';
+import { selectRestaurantOnline } from '@foodmind/ui/src/redux/partnerSlice';
+import { selectCatalogRestaurant } from '@foodmind/ui/src/redux/menuSlice';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { formatPrice } from '@foodmind/ui/src/data/catalog';
+import { confirmAction } from '@foodmind/ui/src/utils/confirm';
+import { plural } from '@foodmind/ui/src/utils/format';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { SPACING, RADIUS } from '@foodmind/ui/src/theme/spacing';
 
 // Cart tab root: no back button (it is a tab), prices always reflect the current menu.
 export default function CartScreen({ navigation }) {

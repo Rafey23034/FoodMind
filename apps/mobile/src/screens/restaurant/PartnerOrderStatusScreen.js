@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useDispatch } from 'react-redux';
-import PartnerLayout from '../../components/partner/PartnerLayout';
-import usePartner from '../../components/partner/usePartner';
+import PartnerLayout from '@foodmind/ui/src/components/partner/PartnerLayout';
+import usePartner from '@foodmind/ui/src/components/partner/usePartner';
 import { usePartnerOrder, PartnerOrderProgress, OrderStageBadge } from '../../components/partner/PartnerOrder';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import LiveOrderMap from '../../components/map/LiveOrderMap';
-import { EmptyState, Notice, ui } from '../../components/customer/ui';
-import { transitionPartnerOrder, delayPartnerPickup } from '../../redux/apiThunks';
-import { orderNumber, partnerStage, PARTNER_STAGE_LABELS } from '../../data/partnerOrders';
-import { routes } from '../../navigation/routes';
-import { openPartnerOrders } from '../../navigation/partnerNavigation';
-import { COLORS } from '../../theme/colors';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import LiveOrderMap from '@foodmind/ui/src/components/map/LiveOrderMap';
+import { EmptyState, Notice, ui } from '@foodmind/ui/src/components/customer/ui';
+import { transitionPartnerOrder, delayPartnerPickup } from '@foodmind/ui/src/redux/apiThunks';
+import { orderNumber, partnerStage, PARTNER_STAGE_LABELS } from '@foodmind/ui/src/data/partnerOrders';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { openPartnerOrders } from '@foodmind/ui/src/navigation/partnerNavigation';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export default function PartnerOrderStatusScreen({ navigation, route, hasPartnerTabs }) {
   const dispatch = useDispatch();

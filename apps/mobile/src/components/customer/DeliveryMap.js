@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import AppText from '../AppText';
-import { COLORS } from '../../theme/colors';
-import { RADIUS } from '../../theme/spacing';
+import AppText from '@foodmind/ui/src/components/AppText';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { RADIUS } from '@foodmind/ui/src/theme/spacing';
 import useOrderMapSource from './useOrderMapSource';
 
 function routePoints(points) {

@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import AppText from '../../components/AppText';
-import AppInput from '../../components/AppInput';
-import AppButton from '../../components/AppButton';
-import Icon from '../../components/Icon';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppInput from '@foodmind/ui/src/components/AppInput';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import Icon from '@foodmind/ui/src/components/Icon';
 import FloatingMessage from '../../components/FloatingMessage';
-import { EmptyState, ui } from '../../components/customer/ui';
-import { addressUserKey, selectUserAddresses, selectAddress } from '../../redux/addressesSlice';
-import { deleteCustomerAddress, saveCustomerAddress } from '../../redux/apiThunks';
-import { confirmAction } from '../../utils/confirm';
-import { COLORS } from '../../theme/colors';
-import { RADIUS } from '../../theme/spacing';
+import { EmptyState, ui } from '@foodmind/ui/src/components/customer/ui';
+import { addressUserKey, selectUserAddresses, selectAddress } from '@foodmind/ui/src/redux/addressesSlice';
+import { deleteCustomerAddress, saveCustomerAddress } from '@foodmind/ui/src/redux/apiThunks';
+import { confirmAction } from '@foodmind/ui/src/utils/confirm';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { RADIUS } from '@foodmind/ui/src/theme/spacing';
 
 export default function AddressBookScreen({ navigation }) {
   const dispatch = useDispatch();

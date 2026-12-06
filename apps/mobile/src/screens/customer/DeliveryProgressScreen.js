@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
 import DeliveryMap from '../../components/customer/DeliveryMap';
 import OrderProgress from '../../components/customer/OrderProgress';
-import { BillRow, EmptyState, Notice, ui } from '../../components/customer/ui';
-import { customerKey, saveDelivery, selectCustomer } from '../../redux/customerSlice';
-import { COMMUNITY_STAGES } from '../../data/riderOffers';
-import { formatPrice } from '../../data/catalog';
-import { COLORS } from '../../theme/colors';
-import { routes } from '../../navigation/routes';
+import { BillRow, EmptyState, Notice, ui } from '@foodmind/ui/src/components/customer/ui';
+import { customerKey, saveDelivery, selectCustomer } from '@foodmind/ui/src/redux/customerSlice';
+import { COMMUNITY_STAGES } from '@foodmind/ui/src/data/riderOffers';
+import { formatPrice } from '@foodmind/ui/src/data/catalog';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 
 export default function DeliveryProgressScreen({ navigation, route }) {
   const dispatch = useDispatch();

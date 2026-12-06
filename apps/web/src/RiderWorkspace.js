@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import useRider from '@foodmind/mobile/src/components/rider/useRider';
-import { useRiderLive } from '@foodmind/mobile/src/components/rider/useRiderRealtime';
-import { respondToRiderOffer, setRiderAvailability, syncRiderData } from '@foodmind/mobile/src/redux/apiThunks';
+import useRider from '@foodmind/ui/src/components/rider/useRider';
+import { useRiderLive } from '@foodmind/ui/src/components/rider/useRiderRealtime';
+import { respondToRiderOffer, setRiderAvailability, syncRiderData } from '@foodmind/ui/src/redux/apiThunks';
 import { formatPrice, selectHasApiSession } from '@foodmind/core';
-import { signOut } from '@foodmind/mobile/src/redux/session';
+import { signOut } from '@foodmind/ui/src/redux/session';
 import { Link, useBrowser } from './browser';
 import { confirmLogout } from './shared-adapters';
-import LiveOrderMap from '@foodmind/mobile/src/components/map/LiveOrderMap';
+import LiveOrderMap from '@foodmind/ui/src/components/map/LiveOrderMap';
 import DataTable, { useFilters } from './DataTable';
 
 export function RiderJobs({ route }) {

@@ -1,14 +1,14 @@
 import { configureStore } from '@reduxjs/toolkit';
-import authReducer, { login, updateUser } from '../src/redux/authSlice';
-import ordersReducer, { mergeOrders } from '../src/redux/ordersSlice';
+import authReducer, { login, updateUser } from '@foodmind/ui/src/redux/authSlice';
+import ordersReducer, { mergeOrders } from '@foodmind/ui/src/redux/ordersSlice';
 import partnerReducer, { selectPartnerAccount, selectPartnerApplication, selectPartnerOrders, partnerKey, savePartnerProfile, savePartnerDocument,
-  setPartnerApplication, loadPartnerExamples, loadPartnerData, setPartnerOnline } from '../src/redux/partnerSlice';
-import { transitionPartnerOrder, delayPartnerPickup } from '../src/redux/apiThunks';
-import menuReducer, { loadMenu, selectMenuItems, selectAvailableItems, setRestaurantMenu } from '../src/redux/menuSlice';
-import { dishes, makeCartItem, restaurant } from '../src/data/catalog';
-import { partnerStage, validateRestaurant, orderDestination } from '../src/data/partnerOrders';
-import { restaurantReviews, ratingSummary, samplePartnerReviews } from '../src/data/partnerReviews';
-import { routes } from '../src/navigation/routes';
+  setPartnerApplication, loadPartnerExamples, loadPartnerData, setPartnerOnline } from '@foodmind/ui/src/redux/partnerSlice';
+import { transitionPartnerOrder, delayPartnerPickup } from '@foodmind/ui/src/redux/apiThunks';
+import menuReducer, { loadMenu, selectMenuItems, selectAvailableItems, setRestaurantMenu } from '@foodmind/ui/src/redux/menuSlice';
+import { dishes, makeCartItem, restaurant } from '@foodmind/ui/src/data/catalog';
+import { partnerStage, validateRestaurant, orderDestination } from '@foodmind/ui/src/data/partnerOrders';
+import { restaurantReviews, ratingSummary, samplePartnerReviews } from '@foodmind/ui/src/data/partnerReviews';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 
 const at = '2026-10-25T00:00:00.000Z';
 const userKey = 'partner@food.com';

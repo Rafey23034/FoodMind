@@ -6,20 +6,22 @@ A university software engineering course project: a food delivery app with custo
 
 Follow [Local Firebase demonstration](docs/implementation/DEMO_SETUP.md) for installation, emulator startup, local seed data, web/Android commands, demo accounts, Mapbox/Gemini configuration and verification. It does **not** require cloud deployment or paid billing.
 
+Which `.env` file goes where, which values are public or secret, and what "using the same env" shares (the same Firebase cloud, but not the API or the service-account key): [Environment guide](docs/implementation/ENVIRONMENT.md).
+
 ## Repository layout
 
-- `apps/mobile`: Expo mobile screens, navigation and platform adapters.
-- `apps/web`: desktop browser routes, layouts and reused mobile presentation adapters.
+- `apps/mobile`: the Expo app shell: navigation and the screens only the phone uses.
+- `apps/web`: the desktop browser app (Material UI).
 - `apps/api`: Express REST API, Firebase Admin repositories and business rules.
 - `packages/core`: shared contracts, Redux, API client, location/realtime services.
-- `packages/ui`: shared brand and UI primitives.
+- `packages/ui`: everything both apps share: brand/UI primitives, the screens and components both use, hooks, the Firebase client, Firestore listeners and storage (`src/`), and the shared Metro/Babel setup (`metro/`). The apps depend on `packages/core` and `packages/ui`, never on each other (`node scripts/check-web-core-boundary.cjs` enforces it).
 - `firebase`: local seed/test scripts; rules and indexes are at the repository root.
-- `database`: legacy SQL artifacts retained until cleanup is verified; not needed for the Firebase demo.
+- `database`: ERD images of the retired MySQL design (reference only).
 - `docs/implementation`: architecture, audits, progress and phase plans.
 
 ## Project status
 
-See [repair report](docs/implementation/REPAIR_REPORT.md), [handoff](docs/implementation/HANDOFF_REMAINING.md) and [progress](docs/implementation/PROGRESS.md). Firebase-backed client/server integration is being completed; do not mistake local sample controls for live services. Native GPS, cloud deployment, actual uploads, full multi-restaurant storefront coverage, vouchers/support and full runtime regression tests remain incomplete or unverified. Payment is cash on delivery.
+See [repair report](docs/implementation/REPAIR_REPORT.md), [handoff](docs/implementation/HANDOFF_REMAINING.md) and [progress](docs/implementation/PROGRESS.md). Firebase-backed client/server integration is being completed; do not mistake local sample controls for live services. Not done or not verified: running the apps on a real Android/iOS device, deploying the API (it runs on your own machine), live Gemini replies (the key needs a Google project with API access), and using the upload endpoint from the app screens (the API side exists). Payment is cash on delivery.
 
 ## Android notes
 

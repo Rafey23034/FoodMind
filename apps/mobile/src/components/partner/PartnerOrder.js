@@ -1,16 +1,16 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSelector } from 'react-redux';
-import Icon from '../Icon';
-import { initials } from '../../utils/format';
-import AppText from '../AppText';
-import FoodThumbnail from '../FoodThumbnail';
-import { BillRow, ui } from '../customer/ui';
-import { selectPartnerOrders } from '../../redux/partnerSlice';
-import { useLiveOrderResource } from '../../hooks/useLiveOrderResource';
-import { partnerStage, PARTNER_STAGE_LABELS, PARTNER_STAGES } from '../../data/partnerOrders';
-import { formatPrice } from '../../data/catalog';
-import { COLORS } from '../../theme/colors';
+import Icon from '@foodmind/ui/src/components/Icon';
+import { initials } from '@foodmind/ui/src/utils/format';
+import AppText from '@foodmind/ui/src/components/AppText';
+import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
+import { BillRow, ui } from '@foodmind/ui/src/components/customer/ui';
+import { selectPartnerOrders } from '@foodmind/ui/src/redux/partnerSlice';
+import { useLiveOrderResource } from '@foodmind/ui/src/hooks/useLiveOrderResource';
+import { partnerStage, PARTNER_STAGE_LABELS, PARTNER_STAGES } from '@foodmind/ui/src/data/partnerOrders';
+import { formatPrice } from '@foodmind/ui/src/data/catalog';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export function usePartnerOrder(id) {
   const order = useSelector(state => selectPartnerOrders(state).find(order => order.id === id));

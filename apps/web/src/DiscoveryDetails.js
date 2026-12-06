@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Image } from 'react-native';
 import { restaurant, makeCartItem, formatPrice, pricing, ratingLabel } from '@foodmind/core';
-import { getFoodPhoto } from '@foodmind/mobile/src/data/foodPhotos';
+import { getFoodPhoto } from '@foodmind/ui/src/data/foodPhotos';
 import { selectAvailableItems, selectIsFavorite, selectMenuItems, toggleFavouriteDish } from '@foodmind/core';
 import { addItem } from '@foodmind/core';
 import { userKey } from '@foodmind/core';
-import { CHAT_STARTERS, historyForServer, localChatReply } from '@foodmind/mobile/src/data/aiChat';
-import { requestAIChat } from '@foodmind/mobile/src/services/aiRecommendations';
+import { CHAT_STARTERS, historyForServer, localChatReply } from '@foodmind/ui/src/data/aiChat';
+import { requestAIChat } from '@foodmind/ui/src/services/aiRecommendations';
 import { Link, Modal, useBrowser } from './browser';
 import { useFilters } from './DataTable';
 

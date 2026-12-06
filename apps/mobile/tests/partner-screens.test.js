@@ -1,3 +1,4 @@
+const { sharedOrMobile } = require('./sharedModule');
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { Provider } from 'react-redux';
@@ -5,27 +6,27 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Alert, TextInput } from 'react-native';
 import { configureStore } from '@reduxjs/toolkit';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import authReducer, { login } from '../src/redux/authSlice';
-import cartReducer from '../src/redux/cartSlice';
-import ordersReducer from '../src/redux/ordersSlice';
-import addressesReducer from '../src/redux/addressesSlice';
-import menuReducer, { selectMenuItems, selectAvailableItems } from '../src/redux/menuSlice';
-import customerReducer from '../src/redux/customerSlice';
-import partnerReducer, { savePartnerProfile, loadPartnerExamples, selectPartnerAccount, selectPartnerApplication, savePartnerDocument, setPartnerApplication } from '../src/redux/partnerSlice';
-import { transitionPartnerOrder } from '../src/redux/apiThunks';
-import { setPartnerMenu } from '../src/redux/menuSlice';
-import { dishes } from '../src/data/catalog';
-import { choosePartnerDocument, choosePartnerPhotos } from '../src/utils/partnerMedia';
-import { hydrateStore, startPersistence } from '../src/storage/persistence';
-import { routes } from '../src/navigation/routes';
+import authReducer, { login } from '@foodmind/ui/src/redux/authSlice';
+import cartReducer from '@foodmind/ui/src/redux/cartSlice';
+import ordersReducer from '@foodmind/ui/src/redux/ordersSlice';
+import addressesReducer from '@foodmind/ui/src/redux/addressesSlice';
+import menuReducer, { selectMenuItems, selectAvailableItems } from '@foodmind/ui/src/redux/menuSlice';
+import customerReducer from '@foodmind/ui/src/redux/customerSlice';
+import partnerReducer, { savePartnerProfile, loadPartnerExamples, selectPartnerAccount, selectPartnerApplication, savePartnerDocument, setPartnerApplication } from '@foodmind/ui/src/redux/partnerSlice';
+import { transitionPartnerOrder } from '@foodmind/ui/src/redux/apiThunks';
+import { setPartnerMenu } from '@foodmind/ui/src/redux/menuSlice';
+import { dishes } from '@foodmind/ui/src/data/catalog';
+import { choosePartnerDocument, choosePartnerPhotos } from '@foodmind/ui/src/utils/partnerMedia';
+import { hydrateStore, startPersistence } from '@foodmind/ui/src/storage/persistence';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 
-jest.mock('../src/services/api', () => {
+jest.mock('@foodmind/ui/src/services/api', () => {
   class ApiError extends Error { constructor(message, status = 0, details, code) { super(message); this.status = status; this.code = code; } }
   const fns = names => Object.fromEntries(names.map(name => [name, jest.fn()]));
   return { API_ENABLED: true, API_ORIGIN: 'http://localhost:3001', ApiError, hasApiSession: jest.fn(() => true), getCachedIdToken: jest.fn(() => null), setTokenProvider: jest.fn(), orderMapSource: jest.fn(() => null),
     api: { auth: fns(['me']), applications: fns(['submit', 'me', 'demoApprove']), partner: fns(['restaurant', 'orders', 'order', 'menu', 'accept', 'reject', 'ready', 'delay', 'availability', 'createMenuItem', 'updateMenuItem', 'setMenuItemAvailability', 'archiveMenuItem', 'updateRestaurant']) } };
 });
-jest.mock('../src/utils/partnerMedia', () => ({ choosePartnerDocument: jest.fn(), choosePartnerPhotos: jest.fn(), fileSize: () => '1 KB' }));
+jest.mock('@foodmind/ui/src/utils/partnerMedia', () => ({ choosePartnerDocument: jest.fn(), choosePartnerPhotos: jest.fn(), fileSize: () => '1 KB' }));
 const userKey = 'partner@food.com';
 const at = '2026-10-25T00:00:00.000Z';
 const profile = { name: 'Urban Bites', ownerName: 'Demo Owner', email: userKey, phone: '03001234567', address: 'Johar Town, Lahore', cuisines: ['Burgers'], description: 'Burgers and pasta', openingHours: '11:00 AM – 11:00 PM' };
@@ -37,16 +38,16 @@ function setupStore() {
   store.dispatch(setPartnerMenu({ userKey, restaurant: { id: 'urban-bites' }, items: dishes.map(dish => ({ ...dish, restaurantId: 'urban-bites', available: true })) }));
   return store;
 }
-const { api } = require('../src/services/api');
+const { api } = require('@foodmind/ui/src/services/api');
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.requireMock('../src/services/api').api.partner.order.mockResolvedValue({ order: null });
+  jest.requireMock('@foodmind/ui/src/services/api').api.partner.order.mockResolvedValue({ order: null });
   choosePartnerDocument.mockImplementation(async kind => ({ uri: `file://${kind}.${kind === 'logo' ? 'png' : 'pdf'}`, name: kind, size: 1024 }));
   choosePartnerPhotos.mockImplementation(async ({ kind = 'photo' } = {}) => [{ uri: `file://${kind}.jpg`, name: `${kind}.jpg`, size: 1024 }]);
 });
 function navigation() { return { navigate: jest.fn(), replace: jest.fn(), reset: jest.fn(), goBack: jest.fn(), canGoBack: () => true }; }
 async function mount(name, store = setupStore(), params = {}, props = {}) {
-  const Screen = require(`../src/screens/restaurant/${name}`).default;
+  const Screen = require(sharedOrMobile(`screens/restaurant/${name}`)).default;
   const nav = navigation(); let tree;
   await act(async () => { tree = renderer.create(<Provider store={store}><SafeAreaProvider><Screen navigation={nav} route={{ params }} {...props} /></SafeAreaProvider></Provider>); });
   return { tree, store, nav };
@@ -123,7 +124,7 @@ test('a failed application shows the API message, offers a sample location, and 
   const store = setupStore();
   store.dispatch(login({ id: 'uid-new', name: 'New Owner', email: 'new@food.com', role: 'partner', approvalStatus: 'pending' }));
   store.dispatch(savePartnerProfile({ userKey: 'new@food.com', profile: { ...profile, email: 'new@food.com' } }));
-  const { ApiError } = require('../src/services/api');
+  const { ApiError } = require('@foodmind/ui/src/services/api');
   api.applications.submit.mockRejectedValueOnce(new ApiError('Address search is not set up on this server (no Mapbox token).', 400, undefined, 'LOCATION_REQUIRED'));
   const { tree, nav } = await mount('PartnerDocumentsScreen', store);
   await pressLabel(tree, 'Upload Business license'); await pressLabel(tree, 'Upload Owner CNIC'); await pressLabel(tree, 'Upload Restaurant logo');
@@ -139,7 +140,7 @@ test('the review screen simulates approval through the API, then resets to the d
   const store = setupStore();
   store.dispatch(login({ id: 'uid-new', name: 'New Owner', email: 'new@food.com', role: 'partner', approvalStatus: 'pending' }));
   store.dispatch(setPartnerApplication({ userKey: 'new@food.com', application: { status: 'pending', submittedAt: at } }));
-  const { ApiError } = require('../src/services/api');
+  const { ApiError } = require('@foodmind/ui/src/services/api');
   api.applications.demoApprove.mockRejectedValueOnce(new ApiError('Route not found.', 404));
   const { tree, nav } = await mount('PartnerUnderReviewScreen', store);
   await press(tree, 'Simulate approval (demo only)');
@@ -210,7 +211,7 @@ test('menu edits are saved with /partner/menu and show up only from the server a
 });
 
 test('a refused menu save shows the API message and keeps the form open', async () => {
-  const { ApiError } = require('../src/services/api');
+  const { ApiError } = require('@foodmind/ui/src/services/api');
   api.partner.updateMenuItem.mockRejectedValue(new ApiError('Price must be a whole number of rupees above zero.', 400, undefined, 'INVALID_MENU_ITEM'));
   const { tree, nav } = await mount('MenuItemEditorScreen', setupStore(), { itemId: 'creamy-pasta' });
   await press(tree, 'Save Changes');

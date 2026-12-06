@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useDispatch } from 'react-redux';
-import usePartner from '@foodmind/mobile/src/components/partner/usePartner';
-import useRider from '@foodmind/mobile/src/components/rider/useRider';
+import usePartner from '@foodmind/ui/src/components/partner/usePartner';
+import useRider from '@foodmind/ui/src/components/rider/useRider';
 import { validateRestaurant } from '@foodmind/core';
 import { addPartnerPhotos, removePartnerPhoto, savePartnerDocument, savePartnerProfile } from '@foodmind/core';
 import { riderApplicationProblem, saveRiderDocument, saveRiderProfile } from '@foodmind/core';

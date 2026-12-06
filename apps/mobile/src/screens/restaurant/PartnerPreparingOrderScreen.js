@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useDispatch } from 'react-redux';
-import PartnerLayout from '../../components/partner/PartnerLayout';
+import PartnerLayout from '@foodmind/ui/src/components/partner/PartnerLayout';
 import { usePartnerOrder, PartnerOrderSummary, OrderStageBadge } from '../../components/partner/PartnerOrder';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import { EmptyState, ui } from '../../components/customer/ui';
-import { transitionPartnerOrder } from '../../redux/apiThunks';
-import { orderNumber, partnerStage } from '../../data/partnerOrders';
-import { routes } from '../../navigation/routes';
-import Icon from '../../components/Icon';
-import { COLORS } from '../../theme/colors';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import { EmptyState, ui } from '@foodmind/ui/src/components/customer/ui';
+import { transitionPartnerOrder } from '@foodmind/ui/src/redux/apiThunks';
+import { orderNumber, partnerStage } from '@foodmind/ui/src/data/partnerOrders';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import Icon from '@foodmind/ui/src/components/Icon';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export default function PartnerPreparingOrderScreen({ navigation, route, hasPartnerTabs }) {
   const dispatch = useDispatch();

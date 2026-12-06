@@ -36,10 +36,10 @@ import {
   saveRiderProof,
   selectHasApiSession,
 } from '@foodmind/core';
-import { completeApiOrder, pickupApiOrder, respondToRiderOffer, setRiderAvailability, syncRiderData } from '@foodmind/mobile/src/redux/apiThunks';
-import useRider from '@foodmind/mobile/src/components/rider/useRider';
-import { useRiderLive } from '@foodmind/mobile/src/components/rider/useRiderRealtime';
-import LiveOrderMap from '@foodmind/mobile/src/components/map/LiveOrderMap';
+import { completeApiOrder, pickupApiOrder, respondToRiderOffer, setRiderAvailability, syncRiderData } from '@foodmind/ui/src/redux/apiThunks';
+import useRider from '@foodmind/ui/src/components/rider/useRider';
+import { useRiderLive } from '@foodmind/ui/src/components/rider/useRiderRealtime';
+import LiveOrderMap from '@foodmind/ui/src/components/map/LiveOrderMap';
 import { Link, useBrowser } from '../browser';
 import { FileDropzone } from '../Onboarding';
 import { exportCsv, useFilters } from '../DataTable';

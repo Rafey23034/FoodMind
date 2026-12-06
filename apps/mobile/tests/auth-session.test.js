@@ -9,7 +9,7 @@ import { reducer as partner } from '@foodmind/core/src/redux/partnerSlice';
 import { reducer as rider } from '@foodmind/core/src/redux/riderSlice';
 import { configureCoreRedux } from '@foodmind/core/src/redux/deps';
 import { registerWithPassword, restoreSession, signInWithPassword, signOut, startSession, watchAuthState } from '@foodmind/core/src/redux/session';
-import { dishes, makeCartItem } from '../src/data/catalog';
+import { dishes, makeCartItem } from '@foodmind/ui/src/data/catalog';
 
 const makeStore = () => configureStore({ reducer: { auth, cart, orders, addresses, menu, customer, partner, rider } });
 

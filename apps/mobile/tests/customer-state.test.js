@@ -1,11 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
-import reducer, { loadCustomerData, setVouchers, selectPoints, selectCustomer, selectRewards, selectMyReviews, setRewards, setFavourites, selectIsFavorite, saveProfile } from '../src/redux/customerSlice';
-import { resetUserData } from '../src/redux/authSlice';
-import cartReducer, { addItem, selectBill } from '../src/redux/cartSlice';
-import ordersReducer, { mergeOrders } from '../src/redux/ordersSlice';
-import { makeCartItem, dishes, restaurant, pricing } from '../src/data/catalog';
-import { matchDishes } from '../src/data/discovery';
-import { orderBill, orderStatusLabel } from '../src/data/orderHelpers';
+import reducer, { loadCustomerData, setVouchers, selectPoints, selectCustomer, selectRewards, selectMyReviews, setRewards, setFavourites, selectIsFavorite, saveProfile } from '@foodmind/ui/src/redux/customerSlice';
+import { resetUserData } from '@foodmind/ui/src/redux/authSlice';
+import cartReducer, { addItem, selectBill } from '@foodmind/ui/src/redux/cartSlice';
+import ordersReducer, { mergeOrders } from '@foodmind/ui/src/redux/ordersSlice';
+import { makeCartItem, dishes, restaurant, pricing } from '@foodmind/ui/src/data/catalog';
+import { matchDishes } from '@foodmind/ui/src/data/discovery';
+import { orderBill, orderStatusLabel } from '@foodmind/ui/src/data/orderHelpers';
 
 function makeStore() {
   return configureStore({ reducer: { customer: reducer, cart: cartReducer, orders: ordersReducer, auth: (state = { user: { email: 'a@food.com' } }) => state } });

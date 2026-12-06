@@ -3,8 +3,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
 import { faLocationDot, faWallet, faUser } from '@fortawesome/free-solid-svg-icons';
-import { COLORS } from '../../theme/colors';
-import { routes } from '../../navigation/routes';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 
 const Tab = createBottomTabNavigator();
 export default function RiderTabs({ Jobs, Earnings, Profile }) {

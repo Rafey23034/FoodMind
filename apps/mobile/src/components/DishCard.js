@@ -2,11 +2,11 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import ChevronIcon from './icons/ChevronIcon';
 import StarIcon from './icons/StarIcon';
-import AppText from './AppText';
-import FoodThumbnail from './FoodThumbnail';
-import { formatPrice, ratingLabel } from '../data/catalog';
-import { COLORS } from '../theme/colors';
-import { SPACING, RADIUS } from '../theme/spacing';
+import AppText from '@foodmind/ui/src/components/AppText';
+import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
+import { formatPrice, ratingLabel } from '@foodmind/ui/src/data/catalog';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { SPACING, RADIUS } from '@foodmind/ui/src/theme/spacing';
 
 // Menu item card used by the restaurant page and recommendation lists.
 export default function DishCard({ dish, restaurant, onPress, showRestaurant = true }) {

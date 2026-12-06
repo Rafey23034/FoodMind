@@ -1,1 +1,1 @@
-module.exports = require('../mobile/babel.config');
+module.exports = require('@foodmind/ui/metro/babel');

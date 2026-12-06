@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import PartnerLayout from '../../components/partner/PartnerLayout';
-import usePartner from '../../components/partner/usePartner';
-import usePartnerReviews from '../../components/partner/usePartnerReviews';
-import AppText from '../../components/AppText';
-import { Chip, EmptyState, Notice, Stars, ui } from '../../components/customer/ui';
-import { ratingSummary, samplePartnerReviews } from '../../data/partnerReviews';
-import { COLORS } from '../../theme/colors';
+import PartnerLayout from '@foodmind/ui/src/components/partner/PartnerLayout';
+import usePartner from '@foodmind/ui/src/components/partner/usePartner';
+import usePartnerReviews from '@foodmind/ui/src/components/partner/usePartnerReviews';
+import AppText from '@foodmind/ui/src/components/AppText';
+import { Chip, EmptyState, Notice, Stars, ui } from '@foodmind/ui/src/components/customer/ui';
+import { ratingSummary, samplePartnerReviews } from '@foodmind/ui/src/data/partnerReviews';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export default function PartnerReviewsScreen({ navigation, hasPartnerTabs }) {
   const { profile } = usePartner();

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material';
-import NativeFrame from '../../mobile/src/components/ScreenFrame.js';
+import NativeFrame from '@foodmind/ui/src/components/ScreenFrame.js';
 import { FM_COLORS, PageTitleHeader } from './muiTheme';
 
 export const DesktopFrame = createContext(false);

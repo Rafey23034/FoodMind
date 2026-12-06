@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useDispatch } from 'react-redux';
-import PartnerLayout from '../../components/partner/PartnerLayout';
-import usePartner from '../../components/partner/usePartner';
-import AppText from '../../components/AppText';
-import AppInput from '../../components/AppInput';
-import AppButton from '../../components/AppButton';
-import { Chip, ui } from '../../components/customer/ui';
-import { savePartnerProfile } from '../../redux/partnerSlice';
-import { validateRestaurant } from '../../data/partnerOrders';
-import { routes } from '../../navigation/routes';
-import { openPartnerTab } from '../../navigation/partnerNavigation';
-import { COLORS } from '../../theme/colors';
+import PartnerLayout from '@foodmind/ui/src/components/partner/PartnerLayout';
+import usePartner from '@foodmind/ui/src/components/partner/usePartner';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppInput from '@foodmind/ui/src/components/AppInput';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import { Chip, ui } from '@foodmind/ui/src/components/customer/ui';
+import { savePartnerProfile } from '@foodmind/ui/src/redux/partnerSlice';
+import { validateRestaurant } from '@foodmind/ui/src/data/partnerOrders';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { openPartnerTab } from '@foodmind/ui/src/navigation/partnerNavigation';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export default function PartnerRegistrationScreen({ navigation }) {
   const dispatch = useDispatch();

@@ -4,6 +4,7 @@ const modules = [
   require('./addressesSlice'),
   require('./authSlice'),
   require('./cartSlice'),
+  require('./cartSync'),
   require('./customerSlice'),
   require('./menuSlice'),
   require('./ordersSlice'),

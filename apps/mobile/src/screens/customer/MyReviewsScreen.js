@@ -1,16 +1,16 @@
-import { openOrderHistory } from '../../navigation/customerNavigation';
+import { openOrderHistory } from '@foodmind/ui/src/navigation/customerNavigation';
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useSelector } from 'react-redux';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import FoodThumbnail from '../../components/FoodThumbnail';
-import { EmptyState, Notice, Stars, ui } from '../../components/customer/ui';
-import { selectMyReviews } from '../../redux/customerSlice';
-import { plural } from '../../utils/format';
-import { COLORS } from '../../theme/colors';
-import { routes } from '../../navigation/routes';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
+import { EmptyState, Notice, Stars, ui } from '@foodmind/ui/src/components/customer/ui';
+import { selectMyReviews } from '@foodmind/ui/src/redux/customerSlice';
+import { plural } from '@foodmind/ui/src/utils/format';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 
 export default function MyReviewsScreen({ navigation }) {
   const reviews = useSelector(selectMyReviews);

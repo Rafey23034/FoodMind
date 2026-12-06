@@ -1,20 +1,20 @@
-import { routes as r } from '@foodmind/mobile/src/navigation/routes';
-import * as rider from '@foodmind/mobile/src/screens/rider/RiderDeliveryScreens';
-import * as riderWork from '@foodmind/mobile/src/screens/rider/RiderWorkScreens';
-import * as riderProfile from '@foodmind/mobile/src/screens/rider/RiderRegistrationScreens';
-import Splash from '@foodmind/mobile/src/screens/auth/SplashScreen';
-import Login from '@foodmind/mobile/src/screens/auth/LoginScreen';
-import Register from '@foodmind/mobile/src/screens/auth/RegisterScreen';
-import RiderWelcome from '@foodmind/mobile/src/screens/rider/RiderWelcomeScreen';
-import Placed from '@foodmind/mobile/src/screens/customer/OrderPlacedScreen';
-import Details from '@foodmind/mobile/src/screens/customer/OrderDetailsScreen';
-import Rate from '@foodmind/mobile/src/screens/customer/RateOrderScreen';
-import Profile from '@foodmind/mobile/src/screens/customer/EditProfileScreen';
-import Rewards from '@foodmind/mobile/src/screens/customer/RewardsScreen';
-import Help from '@foodmind/mobile/src/screens/customer/HelpSupportScreen';
-import Store from '@foodmind/mobile/src/screens/restaurant/PartnerStoreScreen';
-import EditStore from '@foodmind/mobile/src/screens/restaurant/EditRestaurantProfileScreen';
-import PartnerStatus from '@foodmind/mobile/src/screens/restaurant/PartnerUnderReviewScreen';
+import { routes as r } from '@foodmind/ui/src/navigation/routes';
+import * as rider from '@foodmind/ui/src/screens/rider/RiderDeliveryScreens';
+import * as riderWork from '@foodmind/ui/src/screens/rider/RiderWorkScreens';
+import * as riderProfile from '@foodmind/ui/src/screens/rider/RiderRegistrationScreens';
+import Splash from '@foodmind/ui/src/screens/auth/SplashScreen';
+import Login from '@foodmind/ui/src/screens/auth/LoginScreen';
+import Register from '@foodmind/ui/src/screens/auth/RegisterScreen';
+import RiderWelcome from '@foodmind/ui/src/screens/rider/RiderWelcomeScreen';
+import Placed from '@foodmind/ui/src/screens/customer/OrderPlacedScreen';
+import Details from '@foodmind/ui/src/screens/customer/OrderDetailsScreen';
+import Rate from '@foodmind/ui/src/screens/customer/RateOrderScreen';
+import Profile from '@foodmind/ui/src/screens/customer/EditProfileScreen';
+import Rewards from '@foodmind/ui/src/screens/customer/RewardsScreen';
+import Help from '@foodmind/ui/src/screens/customer/HelpSupportScreen';
+import Store from '@foodmind/ui/src/screens/restaurant/PartnerStoreScreen';
+import EditStore from '@foodmind/ui/src/screens/restaurant/EditRestaurantProfileScreen';
+import PartnerStatus from '@foodmind/ui/src/screens/restaurant/PartnerUnderReviewScreen';
 
 const publicPages = [
   [r.SPLASH, '/', 'FoodMind', Splash], [r.LOGIN, '/sign-in', 'Sign In', Login],

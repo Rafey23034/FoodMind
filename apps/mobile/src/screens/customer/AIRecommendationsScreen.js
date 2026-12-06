@@ -1,21 +1,21 @@
-import { openCart, resetSearch } from '../../navigation/customerNavigation';
+import { openCart, resetSearch } from '@foodmind/ui/src/navigation/customerNavigation';
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
 import DishCard from '../../components/DishCard';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import { Notice, ui } from '../../components/customer/ui';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import { Notice, ui } from '@foodmind/ui/src/components/customer/ui';
 import { NoMatchContent } from './NoMatchScreen';
-import { selectAvailableItems, selectCatalogRestaurants } from '../../redux/menuSlice';
-import { addItem } from '../../redux/cartSlice';
-import { makeCartItem, formatPrice, ratingLabel } from '../../data/catalog';
-import { matchDishes } from '../../data/discovery';
-import { getFoodPhoto } from '../../data/foodPhotos';
-import { COLORS } from '../../theme/colors';
-import { routes } from '../../navigation/routes';
-import { requestAIRecommendations } from '../../services/aiRecommendations';
+import { selectAvailableItems, selectCatalogRestaurants } from '@foodmind/ui/src/redux/menuSlice';
+import { addItem } from '@foodmind/ui/src/redux/cartSlice';
+import { makeCartItem, formatPrice, ratingLabel } from '@foodmind/ui/src/data/catalog';
+import { matchDishes } from '@foodmind/ui/src/data/discovery';
+import { getFoodPhoto } from '@foodmind/ui/src/data/foodPhotos';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { requestAIRecommendations } from '@foodmind/ui/src/services/aiRecommendations';
 
 const EMPTY_PREFERENCES = [];
 

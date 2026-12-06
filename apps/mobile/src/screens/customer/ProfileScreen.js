@@ -2,17 +2,17 @@ import React from 'react';
 import { useSelector } from 'react-redux';
 import { Image, View, Pressable, SectionList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import AppText from '../../components/AppText';
-import Header from '../../components/Header';
-import Icon from '../../components/Icon';
+import AppText from '@foodmind/ui/src/components/AppText';
+import Header from '@foodmind/ui/src/components/Header';
+import Icon from '@foodmind/ui/src/components/Icon';
 import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
 import { faLocationDot, faStar, faGear, faRightFromBracket, faPen, faChevronRight, faBagShopping, faGift, faHeadset } from '@fortawesome/free-solid-svg-icons';
-import { selectCustomer, selectMyReviews, selectPoints } from '../../redux/customerSlice';
-import { selectMyOrders } from '../../redux/ordersSlice';
-import { useCustomerPreview } from '../../navigation/PreviewContext';
-import { initials } from '../../utils/format';
-import { COLORS } from '../../theme/colors';
-import { SPACING, RADIUS } from '../../theme/spacing';
+import { selectCustomer, selectMyReviews, selectPoints } from '@foodmind/ui/src/redux/customerSlice';
+import { selectMyOrders } from '@foodmind/ui/src/redux/ordersSlice';
+import { useCustomerPreview } from '@foodmind/ui/src/navigation/PreviewContext';
+import { initials } from '@foodmind/ui/src/utils/format';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { SPACING, RADIUS } from '@foodmind/ui/src/theme/spacing';
 
 function sectionsFor(preview) {
   return [

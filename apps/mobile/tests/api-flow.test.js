@@ -1,23 +1,23 @@
 import { configureStore } from '@reduxjs/toolkit';
-import auth, { login, resetUserData } from '../src/redux/authSlice';
-import cart, { addItem, changeQuantity, selectBill, selectCheckoutTotals, selectQuote, setCartNote, setVoucher } from '../src/redux/cartSlice';
-import orders, { mergeOrders } from '../src/redux/ordersSlice';
-import addresses, { saveAddress, selectDeliveryAddress } from '../src/redux/addressesSlice';
-import menu, { selectCatalogRestaurant, selectCatalogRestaurants, selectMenuItems } from '../src/redux/menuSlice';
-import customer, { selectIsFavorite, selectCustomer, selectPoints, selectVouchers } from '../src/redux/customerSlice';
-import partner, { selectPartnerApplication, selectPartnerAccount } from '../src/redux/partnerSlice';
-import rider, { rateRiderDelivery, selectRiderApplication } from '../src/redux/riderSlice';
-import { checkout, cancelMyOrder } from '../src/redux/orderThunks';
+import auth, { login, resetUserData } from '@foodmind/ui/src/redux/authSlice';
+import cart, { addItem, changeQuantity, selectBill, selectCheckoutTotals, selectQuote, setCartNote, setVoucher } from '@foodmind/ui/src/redux/cartSlice';
+import orders, { mergeOrders } from '@foodmind/ui/src/redux/ordersSlice';
+import addresses, { saveAddress, selectDeliveryAddress } from '@foodmind/ui/src/redux/addressesSlice';
+import menu, { selectCatalogRestaurant, selectCatalogRestaurants, selectMenuItems } from '@foodmind/ui/src/redux/menuSlice';
+import customer, { selectIsFavorite, selectCustomer, selectPoints, selectVouchers } from '@foodmind/ui/src/redux/customerSlice';
+import partner, { selectPartnerApplication, selectPartnerAccount } from '@foodmind/ui/src/redux/partnerSlice';
+import rider, { rateRiderDelivery, selectRiderApplication } from '@foodmind/ui/src/redux/riderSlice';
+import { checkout, cancelMyOrder } from '@foodmind/ui/src/redux/orderThunks';
 import {
   apiOrderToLocal, hasApiSession, loadCatalog, refreshOrderTracking, refreshQuote, respondToRiderOffer, saveApiReview, saveCustomerAddress,
   redeemCustomerReward, syncVouchers, setPartnerAvailability, simulatePartnerApproval, simulateRiderApproval, submitPartnerApplication, submitRiderApplication, syncCustomerData, syncPartnerData,
   syncRiderData, toggleFavouriteDish, transitionPartnerOrder, savePartnerMenuItem, archivePartnerMenuItem, pickupApiOrder, completeApiOrder,
-} from '../src/redux/apiThunks';
-import { savePartnerProfile, savePartnerDocument } from '../src/redux/partnerSlice';
-import { saveRiderProfile, saveRiderDocument } from '../src/redux/riderSlice';
-import { dishes, makeCartItem } from '../src/data/catalog';
+} from '@foodmind/ui/src/redux/apiThunks';
+import { savePartnerProfile, savePartnerDocument } from '@foodmind/ui/src/redux/partnerSlice';
+import { saveRiderProfile, saveRiderDocument } from '@foodmind/ui/src/redux/riderSlice';
+import { dishes, makeCartItem } from '@foodmind/ui/src/data/catalog';
 
-jest.mock('../src/services/api', () => {
+jest.mock('@foodmind/ui/src/services/api', () => {
   class ApiError extends Error {
     constructor(message, status = 0, details, code) { super(message); this.status = status; this.code = code; }
   }
@@ -40,7 +40,7 @@ jest.mock('../src/services/api', () => {
   };
 });
 
-const { api, hasApiSession: apiHasSession, ApiError } = require('../src/services/api');
+const { api, hasApiSession: apiHasSession, ApiError } = require('@foodmind/ui/src/services/api');
 const reducer = { auth, cart, orders, addresses, menu, customer, partner, rider };
 const makeStore = () => configureStore({ reducer });
 const customerUser = { id: 'uid-c1', name: 'Demo Customer', email: 'demo@food.com', role: 'customer', approvalStatus: 'approved' };
@@ -592,7 +592,7 @@ describe('rider', () => {
   test('availability changes only after the server confirms', async () => {
     const store = makeStore();
     store.dispatch(login(riderUser));
-    const { setRiderAvailability } = require('../src/redux/apiThunks');
+    const { setRiderAvailability } = require('@foodmind/ui/src/redux/apiThunks');
     api.rider.setOnline.mockRejectedValueOnce(fail('Your rider account is not approved yet.', 403));
     await expect(store.dispatch(setRiderAvailability(true))).resolves.toMatchObject({ ok: false, error: 'Your rider account is not approved yet.' });
     expect(store.getState().rider.byUser[riderUser.email]).toBeUndefined();
@@ -606,13 +606,13 @@ describe('rider', () => {
 
   test('GPS mode asks for location permission first, refuses to go online without it and never sends the demo position', async () => {
     const { configureCoreRedux } = require('@foodmind/core/src/redux/deps');
-    const { riderLocationConfig } = require('../src/services/location/riderLocation');
+    const { riderLocationConfig } = require('@foodmind/ui/src/services/location/riderLocation');
     const ensurePermission = jest.fn().mockResolvedValueOnce({ ok: false, error: 'Location permission is needed to go online.' }).mockResolvedValue({ ok: true });
     configureCoreRedux({ riderLocation: { mode: 'gps', ensurePermission } });
     try {
       const store = makeStore();
       store.dispatch(login(riderUser));
-      const { setRiderAvailability } = require('../src/redux/apiThunks');
+      const { setRiderAvailability } = require('@foodmind/ui/src/redux/apiThunks');
       await expect(store.dispatch(setRiderAvailability(true))).resolves.toEqual({ ok: false, error: 'Location permission is needed to go online.' });
       expect(api.rider.setOnline).not.toHaveBeenCalled();
 

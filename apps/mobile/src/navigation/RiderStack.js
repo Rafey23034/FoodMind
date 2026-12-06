@@ -1,24 +1,24 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
-import { selectHasApiSession } from '../redux/authSlice';
+import { selectHasApiSession } from '@foodmind/ui/src/redux/authSlice';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { routes } from './routes';
-import useRider from '../components/rider/useRider';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import useRider from '@foodmind/ui/src/components/rider/useRider';
 import RiderTabs from '../components/rider/RiderTabs';
-import useRiderRealtime, { RiderLiveContext } from '../components/rider/useRiderRealtime';
+import useRiderRealtime, { RiderLiveContext } from '@foodmind/ui/src/components/rider/useRiderRealtime';
 import {
   RiderRegistrationScreen, RiderDocumentsScreen, RiderUnderReviewScreen,
   RiderEditProfileScreen, RiderDocumentsVehicleScreen,
-} from '../screens/rider/RiderRegistrationScreens';
+} from '@foodmind/ui/src/screens/rider/RiderRegistrationScreens';
 import {
   RiderJobsScreen, RiderRequestDetailsScreen, RiderEarningsScreen, RiderHistoryScreen,
   RiderRateScreen, RiderProfileScreen,
-} from '../screens/rider/RiderWorkScreens';
+} from '@foodmind/ui/src/screens/rider/RiderWorkScreens';
 import {
   RiderActiveDeliveryScreen, RiderToPickupScreen, RiderConfirmPickupScreen,
   RiderToCustomerScreen, RiderUpdateStatusScreen, RiderProofScreen,
   RiderCompletedScreen, RiderSupportScreen,
-} from '../screens/rider/RiderDeliveryScreens';
+} from '@foodmind/ui/src/screens/rider/RiderDeliveryScreens';
 
 const Root = createNativeStackNavigator();
 const Jobs = createNativeStackNavigator();

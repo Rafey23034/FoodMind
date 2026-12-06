@@ -6,19 +6,19 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import CustomerStack from '../src/navigation/CustomerStack';
 import RestaurantStack from '../src/navigation/RestaurantStack';
-import { routes } from '../src/navigation/routes';
-import { openCart, openHome, openProfile, openSearch, resetSearch, openOrderHistory } from '../src/navigation/customerNavigation';
-import { openPartnerPreparation } from '../src/navigation/partnerNavigation';
-import auth from '../src/redux/authSlice';
-import cart from '../src/redux/cartSlice';
-import orders from '../src/redux/ordersSlice';
-import addresses from '../src/redux/addressesSlice';
-import menu from '../src/redux/menuSlice';
-import customer from '../src/redux/customerSlice';
-import partner, { loadPartnerExamples } from '../src/redux/partnerSlice';
-import { login } from '../src/redux/authSlice';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { openCart, openHome, openProfile, openSearch, resetSearch, openOrderHistory } from '@foodmind/ui/src/navigation/customerNavigation';
+import { openPartnerPreparation } from '@foodmind/ui/src/navigation/partnerNavigation';
+import auth from '@foodmind/ui/src/redux/authSlice';
+import cart from '@foodmind/ui/src/redux/cartSlice';
+import orders from '@foodmind/ui/src/redux/ordersSlice';
+import addresses from '@foodmind/ui/src/redux/addressesSlice';
+import menu from '@foodmind/ui/src/redux/menuSlice';
+import customer from '@foodmind/ui/src/redux/customerSlice';
+import partner, { loadPartnerExamples } from '@foodmind/ui/src/redux/partnerSlice';
+import { login } from '@foodmind/ui/src/redux/authSlice';
 
-jest.mock('../src/utils/partnerMedia', () => ({ choosePartnerDocument: jest.fn(), choosePartnerPhotos: jest.fn(), fileSize: () => '1 KB' }));
+jest.mock('@foodmind/ui/src/utils/partnerMedia', () => ({ choosePartnerDocument: jest.fn(), choosePartnerPhotos: jest.fn(), fileSize: () => '1 KB' }));
 
 function active(state) { return state.routes[state.index]; }
 const mounted = new Set();
@@ -120,7 +120,7 @@ test('partner tabs retain their state while order workflows open and return to t
 
 test('the dashboard\'s Update Pickup Status opens the status screen for a ready order', async () => {
   const { tree, nav, store, unhandled } = await mount('partner');
-  const { transitionPartnerOrder } = require('../src/redux/apiThunks');
+  const { transitionPartnerOrder } = require('@foodmind/ui/src/redux/apiThunks');
   await act(async () => store.dispatch(transitionPartnerOrder({ id: 'DEMO-1033', stage: 'ready' })));
   await press(tree, 'Update Pickup Status');
   expect(nav.getCurrentRoute()).toMatchObject({ name: routes.PARTNER_ORDER_STATUS, params: { orderId: 'DEMO-1033' } });

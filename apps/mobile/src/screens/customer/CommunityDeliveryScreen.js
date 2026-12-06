@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import AppInput from '../../components/AppInput';
-import { Notice, ui } from '../../components/customer/ui';
-import { selectDeliveryAddress } from '../../redux/addressesSlice';
-import { customerKey, saveDelivery, selectCustomer } from '../../redux/customerSlice';
-import { COLORS } from '../../theme/colors';
-import { routes } from '../../navigation/routes';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import AppInput from '@foodmind/ui/src/components/AppInput';
+import { Notice, ui } from '@foodmind/ui/src/components/customer/ui';
+import { selectDeliveryAddress } from '@foodmind/ui/src/redux/addressesSlice';
+import { customerKey, saveDelivery, selectCustomer } from '@foodmind/ui/src/redux/customerSlice';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 
 export default function CommunityDeliveryScreen({ navigation }) {
   const dispatch = useDispatch();

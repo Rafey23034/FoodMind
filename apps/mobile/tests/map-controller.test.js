@@ -1,5 +1,5 @@
-import { createMapController } from '../src/components/map/mapboxController';
-import { loadMapboxGl, resetMapboxGlLoader } from '../src/components/map/mapboxGlLoader';
+import { createMapController } from '@foodmind/ui/src/components/map/mapboxController';
+import { loadMapboxGl, resetMapboxGlLoader } from '@foodmind/ui/src/components/map/mapboxGlLoader';
 import { fakeDom, fakeMapbox } from './mapFakes';
 
 const point = (lat, lng, extra) => ({ lat, lng, label: 'x', ...extra });

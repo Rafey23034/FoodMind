@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { openCart, openSearch } from '../../navigation/customerNavigation';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import FoodThumbnail from '../../components/FoodThumbnail';
-import { Chip, Notice, EmptyState, ui } from '../../components/customer/ui';
-import { selectAvailableItems } from '../../redux/menuSlice';
-import { addItem } from '../../redux/cartSlice';
-import { makeCartItem, formatPrice, ratingLabel } from '../../data/catalog';
-import { COLORS } from '../../theme/colors';
+import { openCart, openSearch } from '@foodmind/ui/src/navigation/customerNavigation';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
+import { Chip, Notice, EmptyState, ui } from '@foodmind/ui/src/components/customer/ui';
+import { selectAvailableItems } from '@foodmind/ui/src/redux/menuSlice';
+import { addItem } from '@foodmind/ui/src/redux/cartSlice';
+import { makeCartItem, formatPrice, ratingLabel } from '@foodmind/ui/src/data/catalog';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 // Each row highlights only the better value (higher rating, lower price); ties and text rows stay neutral.
 const METRICS = [

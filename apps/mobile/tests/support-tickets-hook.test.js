@@ -2,10 +2,10 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import useSupportTickets from '../src/hooks/useSupportTickets';
-import { api } from '../src/services/api';
+import useSupportTickets from '@foodmind/ui/src/hooks/useSupportTickets';
+import { api } from '@foodmind/ui/src/services/api';
 
-jest.mock('../src/services/api', () => ({
+jest.mock('@foodmind/ui/src/services/api', () => ({
   api: { support: { tickets: jest.fn(), createTicket: jest.fn() } },
 }));
 

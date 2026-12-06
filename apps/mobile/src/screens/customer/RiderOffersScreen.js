@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import { Chip, EmptyState, Notice, ui } from '../../components/customer/ui';
-import { customerKey, saveDelivery, selectCustomer } from '../../redux/customerSlice';
-import { riderOffers, sortRiderOffers } from '../../data/riderOffers';
-import { formatPrice } from '../../data/catalog';
-import { routes } from '../../navigation/routes';
-import { COLORS } from '../../theme/colors';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import { Chip, EmptyState, Notice, ui } from '@foodmind/ui/src/components/customer/ui';
+import { customerKey, saveDelivery, selectCustomer } from '@foodmind/ui/src/redux/customerSlice';
+import { riderOffers, sortRiderOffers } from '@foodmind/ui/src/data/riderOffers';
+import { formatPrice } from '@foodmind/ui/src/data/catalog';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export default function RiderOffersScreen({ navigation, route }) {
   const dispatch = useDispatch();

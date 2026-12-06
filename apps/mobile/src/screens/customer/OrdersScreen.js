@@ -1,22 +1,22 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { openCart } from '../../navigation/customerNavigation';
-import ScreenFrame from '../../components/ScreenFrame';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import Icon from '../../components/Icon';
-import FoodThumbnail from '../../components/FoodThumbnail';
+import { openCart } from '@foodmind/ui/src/navigation/customerNavigation';
+import ScreenFrame from '@foodmind/ui/src/components/ScreenFrame';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import Icon from '@foodmind/ui/src/components/Icon';
+import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
 import OrderProgress from '../../components/customer/OrderProgress';
-import { EmptyState, ui } from '../../components/customer/ui';
-import { reorder } from '../../redux/cartSlice';
-import { selectMyOrders } from '../../redux/ordersSlice';
-import { useOrders } from '../../hooks/useRealtimeOrders';
-import { routes } from '../../navigation/routes';
-import { formatPrice } from '../../data/catalog';
-import { isClosedOrder, orderStatusLabel, orderEtaText, riderLine } from '../../data/orderHelpers';
-import { COLORS } from '../../theme/colors';
-import { RADIUS } from '../../theme/spacing';
+import { EmptyState, ui } from '@foodmind/ui/src/components/customer/ui';
+import { reorder } from '@foodmind/ui/src/redux/cartSlice';
+import { selectMyOrders } from '@foodmind/ui/src/redux/ordersSlice';
+import { useOrders } from '@foodmind/ui/src/hooks/useRealtimeOrders';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { formatPrice } from '@foodmind/ui/src/data/catalog';
+import { isClosedOrder, orderStatusLabel, orderEtaText, riderLine } from '@foodmind/ui/src/data/orderHelpers';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { RADIUS } from '@foodmind/ui/src/theme/spacing';
 
 export default function OrdersScreen({ navigation }) {
   const dispatch = useDispatch();

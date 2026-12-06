@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import ScreenLayout from '../../components/customer/ScreenLayout';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import RouteMap from '../../components/map/RouteMap';
-import { routeMapPropsFromOrder } from '../../components/map/trackingToRouteMap';
-import { useLiveOrderResource } from '../../hooks/useLiveOrderResource';
+import ScreenLayout from '@foodmind/ui/src/components/customer/ScreenLayout';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import RouteMap from '@foodmind/ui/src/components/map/RouteMap';
+import { routeMapPropsFromOrder } from '@foodmind/ui/src/components/map/trackingToRouteMap';
+import { useLiveOrderResource } from '@foodmind/ui/src/hooks/useLiveOrderResource';
 import OrderProgress from '../../components/customer/OrderProgress';
-import { EmptyState, Notice, ui } from '../../components/customer/ui';
-import { isClosedOrder, orderStatusLabel, orderEtaText, riderLine } from '../../data/orderHelpers';
-import { partnerStage } from '../../data/partnerOrders';
-import { routes } from '../../navigation/routes';
-import { COLORS } from '../../theme/colors';
+import { EmptyState, Notice, ui } from '@foodmind/ui/src/components/customer/ui';
+import { isClosedOrder, orderStatusLabel, orderEtaText, riderLine } from '@foodmind/ui/src/data/orderHelpers';
+import { partnerStage } from '@foodmind/ui/src/data/partnerOrders';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 const HEADLINE = { new: 'Your order is confirmed', preparing: 'Your order is being prepared', ready: 'Your food is ready for pickup', 'picked-up': 'Your rider is on the way' };
 

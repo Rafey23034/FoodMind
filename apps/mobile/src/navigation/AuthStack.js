@@ -1,12 +1,12 @@
 import React from 'react';
 import { useDispatch } from 'react-redux';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { routes } from './routes';
-import { registerWithPassword, signInWithPassword } from '../redux/session';
-import SplashScreen from '../screens/auth/SplashScreen';
-import LoginScreen from '../screens/auth/LoginScreen';
-import RegisterScreen from '../screens/auth/RegisterScreen';
-import RiderWelcomeScreen from '../screens/rider/RiderWelcomeScreen';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { registerWithPassword, signInWithPassword } from '@foodmind/ui/src/redux/session';
+import SplashScreen from '@foodmind/ui/src/screens/auth/SplashScreen';
+import LoginScreen from '@foodmind/ui/src/screens/auth/LoginScreen';
+import RegisterScreen from '@foodmind/ui/src/screens/auth/RegisterScreen';
+import RiderWelcomeScreen from '@foodmind/ui/src/screens/rider/RiderWelcomeScreen';
 
 const Stack = createNativeStackNavigator();
 

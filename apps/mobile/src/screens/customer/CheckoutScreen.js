@@ -1,22 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import ScreenFrame from '../../components/ScreenFrame';
-import AppButton from '../../components/AppButton';
-import AppText from '../../components/AppText';
-import { BillRow, Notice, ui } from '../../components/customer/ui';
-import { selectCartKey, selectCartLines, selectCheckoutTotals, selectQuote } from '../../redux/cartSlice';
-import { refreshQuote, syncVouchers } from '../../redux/apiThunks';
-import { setVoucher, selectVoucherId } from '../../redux/cartSlice';
-import { selectVouchers } from '../../redux/customerSlice';
-import { selectCatalogRestaurant } from '../../redux/menuSlice';
-import { selectDeliveryAddress } from '../../redux/addressesSlice';
-import { selectRestaurantOnline } from '../../redux/partnerSlice';
-import { checkout } from '../../redux/orderThunks';
-import { formatPrice } from '../../data/catalog';
-import { routes } from '../../navigation/routes';
-import { plural } from '../../utils/format';
-import { COLORS } from '../../theme/colors';
+import ScreenFrame from '@foodmind/ui/src/components/ScreenFrame';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import AppText from '@foodmind/ui/src/components/AppText';
+import { BillRow, Notice, ui } from '@foodmind/ui/src/components/customer/ui';
+import { selectCartKey, selectCartLines, selectCheckoutTotals, selectQuote } from '@foodmind/ui/src/redux/cartSlice';
+import { refreshQuote, syncVouchers } from '@foodmind/ui/src/redux/apiThunks';
+import { setVoucher, selectVoucherId } from '@foodmind/ui/src/redux/cartSlice';
+import { selectVouchers } from '@foodmind/ui/src/redux/customerSlice';
+import { selectCatalogRestaurant } from '@foodmind/ui/src/redux/menuSlice';
+import { selectDeliveryAddress } from '@foodmind/ui/src/redux/addressesSlice';
+import { selectRestaurantOnline } from '@foodmind/ui/src/redux/partnerSlice';
+import { checkout } from '@foodmind/ui/src/redux/orderThunks';
+import { formatPrice } from '@foodmind/ui/src/data/catalog';
+import { routes } from '@foodmind/ui/src/navigation/routes';
+import { plural } from '@foodmind/ui/src/utils/format';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 // Checkout has one delivery fee, one payment method, and no optional charges.
 // Validation (address, availability, current prices, restaurant open) lives in the checkout thunk.

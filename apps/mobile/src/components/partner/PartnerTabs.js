@@ -3,8 +3,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
 import { faHouse, faUtensils, faBagShopping, faStar, faStore } from '@fortawesome/free-solid-svg-icons';
-import { COLORS } from '../../theme/colors';
-import { routes } from '../../navigation/routes';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
+import { routes } from '@foodmind/ui/src/navigation/routes';
 
 const Tab = createBottomTabNavigator();
 export default function PartnerTabs({ Overview, Menu, Orders, Reviews, Store }) {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Path, Svg } from 'react-native-svg';
-import { COLORS } from '../../theme/colors';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 // Original FoodMind Figma SVG path, converted to React Native JSX.
 export default function HeartIcon({ size = 20, color }) {

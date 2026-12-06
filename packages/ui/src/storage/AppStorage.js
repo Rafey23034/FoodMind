@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useStore } from 'react-redux';
+import { attachCartSync } from '@foodmind/core';
 import AppText from '../components/AppText';
 import { hydrateStore, startPersistence } from './persistence';
 import { attachAppRealtime } from '../services/appRealtime';
@@ -16,15 +17,17 @@ export default function AppStorage({ children }) {
     let persistence = null;
     let appState = null;
     let detachRealtime = null;
+    let cartSync = null;
     hydrateStore(store).finally(() => {
       if (!active) return;
       persistence = startPersistence(store);
       detachRealtime = attachAppRealtime(store);
+      cartSync = attachCartSync(store);
       // Save immediately when the app goes to the background.
-      appState = AppState.addEventListener?.('change', next => { if (next !== 'active') persistence.flush(); else retryRealtime(); });
+      appState = AppState.addEventListener?.('change', next => { if (next !== 'active') { persistence.flush(); cartSync.flush(); } else retryRealtime(); });
       setReady(true);
     });
-    return () => { active = false; appState?.remove?.(); detachRealtime?.(); persistence?.stop(); };
+    return () => { active = false; appState?.remove?.(); detachRealtime?.(); cartSync?.(); persistence?.stop(); };
   }, [store]);
   if (ready) return children;
   return <View style={styles.loading} accessibilityLabel="Loading FoodMind">

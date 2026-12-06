@@ -8,7 +8,7 @@ const namesOf = mod => Object.keys(mod).filter(name => name !== 'default' && nam
 describe('core redux modules match the mobile compatibility paths', () => {
   test.each(MODULES)('%s exports the same names', name => {
     const core = require(`@foodmind/core/src/redux/${name}`);
-    const mobile = require(`../src/redux/${name}`);
+    const mobile = require(`@foodmind/ui/src/redux/${name}`);
     expect(namesOf(core).length).toBeGreaterThan(0);
     expect(namesOf(mobile)).toEqual(namesOf(core));
     for (const key of namesOf(core)) expect(mobile[key]).toBe(core[key]);
@@ -16,14 +16,14 @@ describe('core redux modules match the mobile compatibility paths', () => {
 
   test.each(SLICES)('%s default reducer is the core reducer', name => {
     const core = require(`@foodmind/core/src/redux/${name}`);
-    const mobile = require(`../src/redux/${name}`);
+    const mobile = require(`@foodmind/ui/src/redux/${name}`);
     expect(typeof core.reducer).toBe('function');
     expect(mobile.default).toBe(core.reducer);
   });
 
   test('core store builds the same reducer keys and stays serializable', () => {
     const core = require('@foodmind/core/src/redux/store');
-    const mobile = require('../src/redux/store');
+    const mobile = require('@foodmind/ui/src/redux/store');
     expect(mobile.store).toBe(core.store);
     expect(Object.keys(core.store.getState()).sort()).toEqual(
       ['addresses', 'auth', 'cart', 'customer', 'menu', 'orders', 'partner', 'rider']);
@@ -42,7 +42,7 @@ describe('core redux modules match the mobile compatibility paths', () => {
 
   test('persistence table is shared with the mobile storage path', () => {
     const core = require('@foodmind/core/src/storage/persistence');
-    const mobile = require('../src/storage/persistence');
+    const mobile = require('@foodmind/ui/src/storage/persistence');
     expect(mobile.LEGACY_KEYS).toBe(core.LEGACY_KEYS);
     expect(mobile.PERSISTED).toBe(core.PERSISTED);
     expect(mobile.PERSISTED.map(entry => entry.key)).toEqual([
@@ -59,7 +59,7 @@ describe('core redux modules match the mobile compatibility paths', () => {
     const state = cart.reducer(undefined, cart.addItem(makeCartItem(dishes[0], 2)));
     expect(state.items).toHaveLength(1);
     expect(state.items[0].quantity).toBe(2);
-    const { login } = require('../src/redux/authSlice');
+    const { login } = require('@foodmind/ui/src/redux/authSlice');
     expect(login).toBe(require('@foodmind/core/src/redux/authSlice').login);
   });
 });

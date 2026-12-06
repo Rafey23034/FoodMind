@@ -1,4 +1,4 @@
-import { COLORS } from '../theme/colors';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 // Example offers for exercising the community-delivery frontend without a server.
 export const riderOffers = [

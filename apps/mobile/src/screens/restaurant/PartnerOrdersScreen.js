@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import PartnerLayout from '../../components/partner/PartnerLayout';
-import usePartner from '../../components/partner/usePartner';
+import PartnerLayout from '@foodmind/ui/src/components/partner/PartnerLayout';
+import usePartner from '@foodmind/ui/src/components/partner/usePartner';
 import { OrderStageBadge } from '../../components/partner/PartnerOrder';
-import AppText from '../../components/AppText';
-import AppButton from '../../components/AppButton';
-import FoodThumbnail from '../../components/FoodThumbnail';
-import { Chip, EmptyState, ui } from '../../components/customer/ui';
-import { loadPartnerExamples, selectPartnerOrders } from '../../redux/partnerSlice';
-import { useOrders } from '../../hooks/useRealtimeOrders';
-import { orderNumber, partnerStage, orderDestination } from '../../data/partnerOrders';
-import { formatPrice } from '../../data/catalog';
-import { COLORS } from '../../theme/colors';
+import AppText from '@foodmind/ui/src/components/AppText';
+import AppButton from '@foodmind/ui/src/components/AppButton';
+import FoodThumbnail from '@foodmind/ui/src/components/FoodThumbnail';
+import { Chip, EmptyState, ui } from '@foodmind/ui/src/components/customer/ui';
+import { loadPartnerExamples, selectPartnerOrders } from '@foodmind/ui/src/redux/partnerSlice';
+import { useOrders } from '@foodmind/ui/src/hooks/useRealtimeOrders';
+import { orderNumber, partnerStage, orderDestination } from '@foodmind/ui/src/data/partnerOrders';
+import { formatPrice } from '@foodmind/ui/src/data/catalog';
+import { COLORS } from '@foodmind/ui/src/theme/colors';
 
 export default function PartnerOrdersScreen({ navigation, hasPartnerTabs }) {
   const dispatch = useDispatch();

@@ -47,8 +47,8 @@ import HistoryIcon from '@mui/icons-material/History';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
 import CloseIcon from '@mui/icons-material/Close';
-import { signOut } from '@foodmind/mobile/src/redux/session';
-import { setPartnerAvailability, setRiderAvailability } from '@foodmind/mobile/src/redux/apiThunks';
+import { signOut } from '@foodmind/ui/src/redux/session';
+import { setPartnerAvailability, setRiderAvailability } from '@foodmind/ui/src/redux/apiThunks';
 import {
   formatPrice,
   partnerStage,
