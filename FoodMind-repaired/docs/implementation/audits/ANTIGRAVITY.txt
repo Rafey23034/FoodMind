@@ -1,0 +1,746 @@
+FoodMind Web Application Audit (apps/web)
+A. Executive Summary
+Current Overall Condition
+The FoodMind web application (
+apps/web/src/Desktop.js
+) is a hybrid prototype rather than a unified desktop web product. While the team added a dedicated web shell (
+Shell.js
+), URL router (
+browser.js
+, 
+routes.js
+), data table/filter framework (
+DataTable.js
+), and desktop-specific views for discovery, cart/checkout, menu editing, onboarding, and rider jobs, roughly half of the routes still render raw React Native mobile screens directly through react-native-web.
+
+In the local workspace, MySQL was neither installed nor running (127.0.0.1:3306 refused connections) and apps/api/.env and apps/web/.env were absent. Testing with npm run api running against a down database revealed a critical failure mode: POST /api/v1/auth/login returns HTTP 500, and the web client falsely displays "Email or password is incorrect." instead of falling back or reporting a service outage. With the API stopped so the client enters local fallback mode, all three demo roles were exercised end-to-end across Chrome viewports (1920×1080, 1440×900, 1366×768, 1024×768, 768×1024, 390×844).
+
+Biggest Strengths
+Warm, recognizable brand foundation: Consistent palette tokens in 
+colors.js
+ (#FA542B primary orange, #FFFAF6 cream canvas, #211B18 warm charcoal) and clean card geometry.
+Functional URL routing & role guards: Deep links, query-parameter filter persistence (useFilters), ?next= return redirects on sign-in, and role/onboarding gates in 
+Desktop.js
+ work predictably.
+Useful operational primitives: 
+DataTable.js
+ provides sorting, pagination, bulk selection, CSV export with formula-injection neutralization, print styles, and saved filter views; 
+workspaces.js
+ adds Kanban lanes and Undo/Redo menu editing.
+Offline AI fallback: 
+ChatPage
+ degrades gracefully to deterministic menu matching (localChatReply) when /api/ai/chat is unreachable.
+Biggest Weaknesses
+Two competing UI systems on one site: Purpose-built HTML/CSS pages sit alongside raw mobile RN screens (OrderDetailsScreen, TrackOrderScreen, EditProfileScreen, RewardsScreen, HelpSupportScreen, PartnerNewOrderScreen, PartnerOrderStatusScreen, PartnerStoreScreen, EditRestaurantProfileScreen, all RiderDeliveryScreens, RiderProfileScreen). Those RN screens drop page titles (ScreenFrame ignores title), stretch single-column mobile inputs across ~900px, clip content above sticky footers, or shatter into chaotic cells under grid-template-columns: repeat(2, 1fr).
+Broken/misleading transactional & feature seams:
+Cart delivery instructions (Leave at doorstep, etc.) exist in local component state only and are silently discarded before Checkout.
+AI recommendations list Add to Cart only on the Top Match, with zero user confirmation when clicked.
+Partner menu edits, store profile updates, partner/rider onboarding documents, reviews history, and rider proof photos stay trapped in browser localStorage and either silently conflict with or fail against the backend API.
+Rider "Today" earnings report Rs. 0 even immediately after completing a delivery dated today (isDemo calculation discrepancy).
+Systemic WCAG 2.2 AA color contrast failure: Every primary orange, secondary text, success, and warning text token in 
+colors.js
+ fails the 4.5:1 threshold for normal text (#FFFFFF on #FA542B is 3.30:1, #807873 on #FFFFFF is 4.33:1, #F2A53B on #FFFFFF is 2.05:1).
+CSS cascade & responsive bugs: At tablet widths (701px–1023px), .fw-sidebar-delivery { display: grid } on line 176 of 
+desktop.css
+ overrides @media (max-width: 1023px) { display: none } on line 141, crushing "DELIVERING TO" inside the 80px rail and creating a horizontal scrollbar inside the sidebar.
+Most Significant Barriers to Production Readiness
+Authentication failure handling: API 5xx outages return "Email or password is incorrect." instead of service-error feedback or graceful degradation.
+Fake/unconnected persistence presented as working: Cart delivery instructions, partner menu CRUD, store profile edits, document/proof uploads, and password change rows either discard input or persist only in localStorage (~5 MB limit, silently failing when exceeded by base64 file uploads).
+Single-restaurant / hardcoded catalog coupling: Browsing, cart pricing, and menu management assume Urban Bites (foodmind.json), while the backend seeds 3 restaurants. Cart-to-API checkout matches dishes by normalized name, breaking if a partner edits a dish name or price locally.
+Lack of real-time sync for Customer & Partner: Only Riders use WebSockets (
+useRiderRealtime.js
+); Customer and Partner poll every 10 seconds (with Partner firing duplicate GET /partner/orders requests every 10s when on /partner or /partner/orders).
+Monolithic bundle & missing observability: Fresh load downloads an 8.52 MB uncompressed (1.48 MB gzip) single Metro bundle (index.bundle) with zero route splitting, and PageBoundary silently swallows render errors without telemetry.
+Overall Assessment of UI and UX Maturity
+Early-to-mid beta / functional prototype (4.5/10 overall maturity). Core customer ordering, partner order Kanban, and rider job flow concepts exist, and the dedicated web layout views (Landing, Home, Cart, Checkout, Partner Pipeline, Menu Table) look promising at 1440×900. However, inconsistent button styling, stretched mobile screens, multi-step rider/partner workflow bloat, broken grid overrides, duplicate navigation controls, and localStorage-only mocks prevent it from feeling cohesive or commercially launchable.
+
+B. Application Scorecard
+Category	Score	Justification
+Visual design	5.5 / 10	Clean warm palette and spacious 1440×900 cards on Home, Cart, and Checkout, undermined by stretched RN mobile screens, raw <input type="file"> controls, black-and-white Chicken Wrap photo, missing photos on 3 dishes (emoji placeholders), empty 4th column on Home, and unstyled underlined links next to pill buttons.
+UI consistency	4.0 / 10	Severe split between HTML/CSS web screens and RN mobile screens (ScreenFrame drops <h1> titles on ~23 routes). Duplicate sidebar icons (My Orders and Account share document icon; Overview and Store share store icon; Notifications uses i info icon). Order IDs alternate between full #FM... and sliced #... on the same screen.
+User experience	5.0 / 10	Strong URL filter state and quick Cart/Checkout layout, but hurt by 7-step rider delivery wizard, 3-page partner order acceptance flow, hidden desktop Add to cart buttons (opacity: 0 on hover devices), lost Cart delivery instructions, silent AI add-to-cart, duplicate Deliver to banners, and redundant /become-a-rider interstitial.
+Functionality	4.5 / 10	Local demo lifecycle works end-to-end across roles, but auth breaks with misleading "incorrect password" on API 500, Cart delivery instructions vanish, /account/settings duplicates /account, Today rider earnings stay Rs. 0 after demo delivery, and Partner menu/store/onboarding/review sync are incomplete against MySQL.
+Responsiveness	5.5 / 10	Zero document-level horizontal overflow on Home and Orders across all 6 viewports (390 to 1920), and nice Kanban container-query collapsing. However, 768×1024 tablet breaks the collapsed sidebar (DELIVERING TO overflows with a horizontal scrollbar), 1024×768 misaligns card footers, and 390×844 puts full Filters above the fold and opens a left-button drawer from the right edge.
+Accessibility	3.5 / 10	Good keyboard focus ring, Skip to content, semantic landmarks, <dialog> focus restoration, and Ctrl+K palette. However, all brand/semantic foreground-background pairs fail WCAG 2.2 AA 4.5:1 contrast, ~23 ScreenFrame pages lack <h1>, zero prefers-reduced-motion support exists, and Icon buttons like ⌘ K / × are small (32px) for touch targets.
+Performance	5.0 / 10	Fast DOM rendering (69 DOM nodes on Landing, domInteractive 31ms locally), memoized Redux selectors, and batched 300ms persistence. Hurt by an 8.52 MB uncompressed monolithic JS bundle, zero route-level code splitting, duplicate 10s Partner polling, unoptimized PNGs (388×250 upscaled hero), and full-tree re-hydration loading spinner.
+Real-time experience	4.0 / 10	Backend realtime.js already broadcasts order.* WebSocket events to Customer, Partner, and Rider, yet web only connects WebSockets for Rider. Customer and Partner fall back to 10s polling (with duplicate Partner polls), restaurant online status doesn't sync to Customer via API, and cross-tab localStorage changes never sync.
+Technical quality	5.0 / 10	Clean modular routing (routes.js) and workspaces.js, solid backend SQL invariants/transactions (orders.js), and input sanitization in CSV export. Hurt by Metro resolver file swaps (ScreenFrame/confirm), fragile name-based menu matching (apiOrderMap.js), unchecked FileReader base64 localStorage overflow, and mixed RN-web / DOM styling layers.
+Production readiness	3.0 / 10	Blocked by missing .env onboarding/MySQL health resilience (500 crash on /health and login), unconnected Partner menu/profile/document APIs, client-only rewards/vouchers/instructions, non-persisted order idempotency map on server restart, lack of error logging in PageBoundary, and accessibility contrast violations.
+C. Detailed Findings
+Critical Severity
+FM-001 — API 500 During Login Misleads Users as Invalid Credentials
+Location: 
+apps/mobile/src/redux/session.js
+, 
+apps/web/src/PublicPages.js
+, 
+apps/api/src/app.js
+User role: Customer, Restaurant Partner, Rider
+Severity: Critical
+Current behavior: When npm run api is running on port 3001 but MySQL is unavailable (or throws a 5xx error), POST /api/v1/auth/login returns 500 {"error":"Something went wrong."}. signInWithPassword only falls back when error.status === 0 (isUnreachable) and returns false on 500. PublicPages.js unconditionally displays "Email or password is incorrect." even for valid credentials (demo@food.com / 123456). Additionally, GET /api/v1/health crashes with HTTP 500 instead of returning { status: 'degraded' } when MySQL is down.
+Expected behavior: Distinguish 401 Unauthorized (invalid credentials) from 5xx / service unavailable errors; show a clear service error banner ("Service temporarily unavailable") or permit explicit demo fallback, and catch DB errors in /health to report degraded.
+Reproduction steps:
+Start npm run api with MySQL stopped and start npm run web.
+Open http://localhost:8082/sign-in.
+Enter demo@food.com / 123456 and click Sign In to Workspace.
+Evidence:
+Network: POST http://localhost:3001/api/v1/auth/login → 500 Internal Server Error ({"error":"Something went wrong."}).
+Console: Failed to load resource: the server responded with a status of 500 (Internal Server Error).
+Screenshot: 
+steps/221/media_1.png
+ showing "Email or password is incorrect.".
+Root cause: isUnreachable only checks error.status === 0 and onLogin returns a boolean (false for both 401 and 500).
+Recommendation: Return structured { ok, reason, message } from signInWithPassword; treat status === 401 as invalid credentials and status >= 500 as server outage (with user-visible notice). Wrap db.one('SELECT 1') in /health in try/catch.
+Implementation effort: Small
+Verification status: Browser verified
+FM-002 — Delivery Instructions Selected in Cart Are Silently Discarded
+Location: CartPage & CheckoutPage in 
+apps/web/src/workspaces.js
+, 
+apps/mobile/src/redux/orderThunks.js
+User role: Customer (and affects Partner/Rider viewing order notes)
+Severity: Critical
+Current behavior: CartPage offers Delivery Instructions (Optional) chips (Leave at doorstep, Call on arrival, Do not ring bell) stored solely in const [instruction, setInstruction] = useState(''). Clicking Proceed to Checkout unmounts CartPage, permanently discarding the selection. CheckoutPage displays no note field and checkout() / placeApiOrder() never pass note to POST /api/v1/orders (even though the backend orders.js accepts note).
+Expected behavior: Selected delivery instructions (and optional custom text) should persist in Redux (cartSlice), appear in CheckoutPage, and be transmitted in POST /api/v1/orders (note) and saved on local orders.
+Reproduction steps:
+Add any dish to Cart and open /cart.
+Select Leave at doorstep (aria-pressed="true").
+Click Proceed to Checkout and place order.
+Evidence: Browser verification on /cart vs /checkout (cartInstructionPressed: "true", hasInstructionOnCheckout: false); 
+workspaces.js
+ and 
+apiThunks.js
+.
+Root cause: instruction lives in ephemeral local component state in CartPage and placeApiOrder omits note.
+Recommendation: Move deliveryNote to cartSlice, surface/edit it in CheckoutPage, and include note in both local order creation and api.orders.create.
+Implementation effort: Small
+Verification status: Browser verified
+FM-003 — Systemic WCAG 2.2 AA Color Contrast Failures Across Design Tokens
+Location: 
+packages/ui/theme/colors.js
+, 
+apps/web/src/desktop.css
+User role: All roles
+Severity: Critical
+Current behavior: Core UI text pairs fall below the WCAG 2.2 AA 4.5:1 minimum contrast ratio for normal text:
+#FFFFFF on #FA542B (every .fw-primary button and AppButton): 3.30:1
+#E44722 (primaryDark) on #FFF0E9 (primaryLight — active nav, badges, kickers): 3.62:1
+#E44722 (primaryDark) on #FFFFFF (web links): 4.02:1
+#807873 (textSecondary) on #FFFFFF (4.33:1), #FFFAF6 (4.17:1), #FAF8F6 (4.09:1)
+#239B66 (success) on #FFFFFF (3.53:1) and #E7F6EE (3.16:1)
+#F2A53B (warning) on #FFFFFF (2.05:1)
+Expected behavior: Normal text pairs must achieve at least 4.5:1 (3.0:1 only for large/bold >=18.67px/24px text or UI components).
+Reproduction steps: Inspect computed foreground/background tokens on buttons, links, muted captions, badges, and status labels on any screen.
+Evidence: Computed luminance calculations from 
+colors.js
+; visually evident on amber rating labels in 
+steps/350/media_3.png
+.
+Root cause: Brand orange (#FA542B) and warm grey (#807873) were picked for visual warmth without contrast testing against #FFFFFF / #FFFAF6 / #FFF0E9.
+Recommendation: Keep #FA542B for decorative accents/borders/icons while darkening button/link/text tokens (e.g. primaryButton: #C83714 or dark text #211B18 where appropriate, primaryDark <= #C23614, textSecondary <= #68605B, successText <= #187A4E, warningText <= #9A5B00).
+Implementation effort: Small
+Verification status: Source identified (contrast mathematically verified)
+FM-004 — Partner Menu & Store Edits Are Local-Only and Silently Break API Checkout
+Location: MenuPage, MenuEditor, PartnerStoreScreen, EditRestaurantProfileScreen, 
+apps/mobile/src/redux/apiThunks.js
+User role: Customer, Restaurant Partner
+Severity: Critical
+Current behavior: Partner menu additions, deletions, renames, price edits, and availability toggles only update browser localStorage (foodmind_partner_menu), never MySQL (apps/api has no partner menu or store-edit endpoints). Meanwhile, customer browsing uses local menuSlice + foodmind.json, while API checkout (apiItemsFor) matches cart items to MySQL menu_items by normalized name (clean(line.name)). Adding or renaming a dish breaks checkout with "X is no longer available"; changing a price shows one price in Cart/Checkout and charges MySQL's old price on the backend.
+Expected behavior: Menu catalog, pricing, availability, and store details must share one authoritative backend source of truth (or web UI must prevent/clearly scope local-only edits when API mode is active).
+Reproduction steps:
+Sign in as Partner, edit Zinger Burger price to 950 or add a new item Truffle Burger in /partner/menu.
+Sign in as Customer in an API-connected session and check out.
+Evidence: 
+workspaces.js
+, 
+MenuEditor.js
+, 
+apiThunks.js
+.
+Root cause: Backend lacks CRUD routes for partner menus/restaurants; web client retained mobile prototype localStorage slices without API integration.
+Recommendation: Add backend partner menu/restaurant endpoints and serve customer catalog from /api/v1/restaurants/:id/menu, or lock local-only mutations behind an explicit demo-mode boundary.
+Implementation effort: Large
+Verification status: Source identified
+High Severity
+FM-005 — Tablet Sidebar CSS Cascade Bug Causes Clipped Content & Horizontal Scrollbar
+Location: 
+apps/web/src/desktop.css
+User role: Customer
+Severity: High
+Current behavior: At viewports 701px–1023px (tested at 768×1024), the collapsed 80px left rail hides text labels, but the "DELIVERING TO / Home · Lahore / Change address" box remains visible (display: grid), truncating "DELIVERIN" horizontally, adding a horizontal scrollbar to the sidebar, and duplicating the "Deliver to Home · Lahore" bar inside <main>.
+Expected behavior: .fw-sidebar-delivery should be hidden when the sidebar collapses (<= 1023px), leaving only the <main> delivery bar visible.
+Reproduction steps: Open /home as Customer and resize viewport to 768×1024.
+Evidence: 
+steps/293/media_1.png
+ clearly shows truncated "DELIVERIN" and a bottom scrollbar in the left sidebar.
+Root cause: .fw-sidebar-delivery { display: none; } is declared inside @media (max-width: 1023px) at line 141, then overridden by .fw-sidebar-delivery { display: grid; } outside any media query at line 176 with identical selector specificity.
+Recommendation: Move base .fw-sidebar-delivery rules above @media (max-width: 1023px) or increase specificity inside the media query.
+Implementation effort: Small
+Verification status: Browser verified
+FM-006 — ScreenFrame Drops Page title Prop on ~23 Routes and Misuses 2-Column Grid
+Location: 
+apps/web/src/shared-adapters.js
+, 
+apps/web/src/desktop.css
+User role: Customer, Restaurant Partner, Rider
+Severity: High
+Current behavior:
+Web's ScreenFrame adapter destructures { subtitle, right, children, error, footer, onBack, backLabel } and completely omits title. As a result, ~23 routes (OrderPlaced, TrackOrder, OrderDetails, RateOrder, EditProfile, Rewards, HelpSupport, PartnerNewOrder, PartnerPreparingOrder, PartnerOrderStatus, PartnerStore, EditRestaurantProfile, RiderProfile, RiderSupport, and all RiderDeliveryScreens) render zero <h1> heading (verified in Chrome: h1Count: 0 on /rider/profile), breaking visual hierarchy and screen-reader landmark structure.
+.fw-screen:is([data-page=TrackOrder],[data-page=RiderToPickup],[data-page=RiderToCustomer],[data-page=PartnerOrderStatus]) .fw-shared-content applies grid-template-columns: repeat(2, minmax(0, 1fr)) directly onto flat RN <View>/<AppText>/<AppButton> children. On PartnerOrderStatus, conditional elements (Mark Picked Up, Delay notice) cause cards and buttons to jump wildly between columns, leave "QUICK ACTIONS" orphaned in a separate grid cell, and stretch "Back to Orders" into a giant block. On TrackOrder, "Open Support" floats in an empty second-row cell.
+Expected behavior: Render a consistent <header className="fw-page-head"> with <h1>{title}</h1> across all web pages, and replace blind 2-column CSS flattening with explicit semantic web layouts or intentional layout wrappers.
+Reproduction steps: Visit /orders/:id/track, /partner/orders/:id/pickup (click Mark Picked Up), or /rider/profile.
+Evidence:
+h1Count: 0 on /rider/profile in Chrome.
+Screenshots: 
+steps/268/media_5.png
+, 
+steps/313/media_5.png
+, 
+steps/313/media_7.png
+.
+Root cause: Desktop adapter strips title assuming breadcrumbs suffice, while desktop.css tries to turn single-column RN screens into 2-column desktop layouts using a generic CSS grid on .fw-shared-content.
+Recommendation: Render <h1> in ScreenFrame (matching .fw-page-head) and build dedicated desktop components (or structured two-column containers) for TrackOrder, OrderDetails, PartnerOrderStatus, and Rider delivery/profile pages.
+Implementation effort: Medium
+Verification status: Browser verified
+FM-007 — Customer & Partner Lack WebSocket Real-Time Updates and Fire Duplicate 10s Polls
+Location: 
+apps/web/src/Desktop.js
+, 
+apps/web/src/workspaces.js
+, 
+apps/mobile/src/screens/customer/TrackOrderScreen.js
+User role: Customer, Restaurant Partner
+Severity: High
+Current behavior: Although 
+apps/api/src/realtime.js
+ emits order.created, order.status_changed, order.rider_assigned, order.delayed, and order.rider_location WebSocket messages to all three roles (customer_id, partner_id, rider_id), Desktop.js only mounts <RiderLive> for Riders. Customer and Partner rely on 10-second polling. Worse, when Partner is on /partner or /partner/orders, both <Sync> (Desktop.js) and OrdersPage (workspaces.js) run independent 10-second intervals calling api.partner.orders(). Customer's <Sync> also omits restaurant.isAcceptingOrders, so an offline store update does not appear until checkout fails.
+Expected behavior: Connect all authenticated roles to /api/v1/realtime, remove duplicate OrdersPage polling, and refresh order/restaurant state reactively on WebSocket events (with 10s polling only as reconnect fallback).
+Reproduction steps: Inspect Desktop.js lines 48–61 & 146 alongside workspaces.js lines 199–208 and realtime.js lines 43–56.
+Evidence: Source inspection of Desktop.js, workspaces.js, and realtime.js.
+Root cause: WebSocket hook useRiderRealtime was scoped solely to RiderLive, and OrdersPage retained its own polling effect alongside Desktop's global <Sync>.
+Recommendation: Generalize useRiderRealtime into useOrderRealtime for all three roles in Desktop.js, eliminate duplicate OrdersPage polling, and expose restaurant availability in customer sync.
+Implementation effort: Medium
+Verification status: Source identified
+FM-008 — Non-Owner Newly Registered Partners/Riders Hit API 404s & Unconnected Onboarding
+Location: 
+apps/web/src/Desktop.js
+, 
+apps/web/src/Onboarding.js
+, 
+apps/api/src/services/partners.js
+User role: Restaurant Partner, Rider
+Severity: High
+Current behavior: Onboarding forms store restaurant/rider profiles and base64 document data URLs only in browser localStorage. There is no backend restaurant-creation or document-upload endpoint. In API sessions, any newly registered partner clicking "Preview approved dashboard (demo)" is sent to /partner, where api.partner.dashboard() and api.partner.orders() fail with 404 No restaurant is linked to this partner account. Furthermore, uploading large photos/PDFs via FileReader.readAsDataURL has no size cap and silently overflows Chrome's ~5 MB localStorage quota (persistence.js logs a warning without alerting the user).
+Expected behavior: Validate file size (e.g., max 1–2 MB in preview or real multipart upload), warn users on storage failure, and clearly separate demo sandbox vs live API registration (or add backend onboarding endpoints).
+Reproduction steps: Register newpartner@test.com via /sign-up/partner, sign in, inspect /partner/onboarding (redirect guard prevents /partner/menu). In API mode, previewing dashboard triggers 404 on /partner/dashboard.
+Evidence: Browser verified registration + onboarding guard at /partner/onboarding (
+steps/377/media_0.png
+); source verified in 
+Onboarding.js
+, 
+persistence.js
+, and 
+partners.js
+.
+Root cause: Onboarding remained a local-only frontend preview when REST endpoints were built for core ordering only.
+Recommendation: Enforce max file size & show user-facing error if persistence fails; implement backend onboarding/restaurant provisioning or explicitly gate demo approval to offline mode.
+Implementation effort: Large (full backend) / Small (size validation & error alert)
+Verification status: Browser verified (onboarding flow & guard) + Source identified (API 404 / storage overflow)
+FM-009 — Customer Review Submission Ignores API Failures and Loses History Across Reloads
+Location: 
+apps/mobile/src/screens/customer/RateOrderScreen.js
+, 
+apps/mobile/src/redux/apiThunks.js
+User role: Customer
+Severity: High
+Current behavior: RateOrderScreen fires dispatch(saveApiReview(...)) without await and immediately saves to local Redux + navigates to /account/reviews. If POST /api/v1/orders/:id/review fails (e.g. 409 or 500), the user gets zero error feedback and believes their review and +20 points were saved. Additionally, syncCustomerData never loads reviews or points from the API, so signed-in reviews vanish on another browser/device, and editing a review only updates local state (never PATCHing the API).
+Expected behavior: await the API review call, surface failures inline before navigating, sync reviews/points from the backend, and disable or support editing accurately.
+Reproduction steps: Inspect RateOrderScreen.js lines 33–50 (submit() is synchronous and ignores the boolean returned by saveApiReview).
+Evidence: Source verified in 
+RateOrderScreen.js
+ and 
+apiThunks.js
+.
+Root cause: Best-effort wrapper left over from mobile prototype integration.
+Recommendation: Make submit() async, await saveApiReview, show error alert if false, and add GET sync for reviews/points.
+Implementation effort: Medium
+Verification status: Source identified
+FM-010 — Rider Today Earnings Show Rs. 0 Even After Completing a Delivery Today
+Location: 
+apps/web/src/RiderWorkspace.js
+User role: Rider
+Severity: High
+Current behavior: After accepting and completing a delivery in the Rider portal (FM-4182, Rs. 240, dated 12/6/2026), the /rider/earnings table lists two deliveries from 12/6/2026 totaling Rs. 480, yet the "Today" KPI card reads Rs. 0, "Completed deliveries" stays 24, and "Example earnings" stays Rs. 8,420. Moreover, the weekly bar chart visible in mobile's RiderEarningsScreen is completely missing on web.
+Expected behavior: KPI cards must reconcile cleanly with the table below (or clearly separate sample totals from today's completed demo deliveries), and include the weekly trend visualization.
+Reproduction steps: Sign in as rider@food.com, accept & complete Urban Bites (RDR-1042), and visit /rider/earnings.
+Evidence: Screenshot 
+steps/350/media_1.png
+ showing FM-4182 on 12/6/2026 for Rs. 240 alongside Today: Rs. 0.
+Root cause: Line 121 filters !item.isDemo for Today, while acceptRiderRequest in riderSlice.js marks local sample jobs isDemo: true, causing a discrepancy between the KPI and the table.
+Recommendation: Compute KPI metrics consistently from visible deliveries (or clearly tag sample rows as excluded from Today with an explanatory subtitle).
+Implementation effort: Small
+Verification status: Browser verified
+FM-011 — Monolithic 8.52 MB Dev JS Bundle Without Route-Level Code Splitting
+Location: 
+apps/web/src/routes.js
+, 
+apps/web/src/workspaces.js
+User role: All roles + public visitors
+Severity: High
+Current behavior: routes.js statically imports all 33 mobile/web screens across Customer, Partner, and Rider roles upfront. On an unauthenticated Landing / visit, Chrome downloads an 8,518,162-byte (8.52 MB decoded, 1.48 MB transferred) single JS bundle (index.bundle) before rendering 69 DOM nodes.
+Expected behavior: Lazy-load role portals (/partner/*, /rider/*, /customer/*) via React.lazy + Suspense so visitors and single-role users only download the code they use.
+Reproduction steps: Load http://localhost:8082/ cleanly and inspect Performance / Network resource entries.
+Evidence: Browser Performance API measurement on /: totalJsBytes: 8518162, totalTransfer: 1708894 (steps/377).
+Root cause: Static top-level ES imports for all three portals in routes.js.
+Recommendation: Split Customer, Partner, and Rider route bundles with React.lazy inside Desktop.js / routes.js.
+Implementation effort: Medium
+Verification status: Browser verified
+Medium Severity
+FM-012 — Home Page Displays Empty 4th Grid Column & Search Hides Add to cart on Hover Devices
+Location: Browse in 
+apps/web/src/workspaces.js
+, 
+apps/web/src/desktop.css
+, 
+apps/mobile/src/data/foodmind.json
+User role: Customer
+Severity: Medium
+Current behavior:
+foodmind.json marks only 3 items "recommended": true, while .fw-home-grid is hardcoded to 4 columns (repeat(4, minmax(0, 1fr))), leaving a jarring blank 4th slot on /home.
+On /search and /restaurants/:id, .fw-secondary-action (Add to cart) is set to opacity: 0 inside @media (hover: hover) in desktop.css, making primary Add to cart buttons invisible until hover on mouse-only desktops (yet visible on touch laptops).
+On 1024×768, 2-line dish names push the Add button to a new row, misaligning cards horizontally.
+Expected behavior: Balance the Home grid (3 recommended cards -> 3 columns or mark 4th dish recommended / pad with top-rated dish), keep Add to cart consistently visible, and align card footers at the bottom with margin-top: auto.
+Reproduction steps: Open /home at 1440×900 and 1024×768; hover vs non-hover on /search.
+Evidence: Screenshots 
+steps/245/media_0.png
+ and 
+steps/293/media_0.png
+.
+Root cause: slice(0, 4) expects 4 recommended dishes but JSON only has 3; .fw-home-card-body lacks flex: 1 with margin-top: auto on .fw-home-card-foot.
+Recommendation: Pad recommended up to 4 items (or use 3-col grid when count is 3), add flex: 1 + margin-top: auto on card body/footer, and stop hiding Add to cart at opacity: 0.
+Implementation effort: Small
+Verification status: Browser verified
+FM-013 — Navigation Icon Mappings & Notification Icon Are Wrong / Duplicated
+Location: 
+apps/web/src/Shell.js
+, 
+Shell.js#L70
+, 
+Shell.js#L82
+User role: Customer, Restaurant Partner
+Severity: Medium
+Current behavior:
+In Customer sidebar: My Orders and Account use the identical document icon (icon === 'user' ? 'document' : icon).
+In Partner sidebar: Overview and Store use the identical store icon.
+In the header across all roles: Notifications renders <Icon name="info" /> (i circle) instead of a bell icon, and displays a static summary dialog with no unread count or dismissal.
+Expected behavior: Distinct icons for Account (user icon), Overview (dashboard/grid icon), Store (storefront icon), and Notifications (bell icon).
+Reproduction steps: Sign in as Customer or Partner and examine sidebar and header buttons.
+Evidence: Screenshots 
+steps/245/media_0.png
+ and 
+steps/310/media_0.png
+.
+Root cause: packages/ui/components/Icon.js lacks faUser, faBell, and faChartLine/faTableCellsLarge, so Shell.js mapped missing names to document and info.
+Recommendation: Add user, bell, and dashboard icons to packages/ui/components/Icon.js (flagged as shared UI package touchpoint) and update Shell.js.
+Implementation effort: Small
+Verification status: Browser verified
+FM-014 — AI Page Has Misleading Border When Empty, No Add-to-Cart Feedback, and Volatile Memory
+Location: ChatPage in 
+apps/web/src/DiscoveryDetails.js
+, 
+DiscoveryDetails.js#L74-L129
+User role: Customer
+Severity: Medium
+Current behavior:
+The empty Recommendations card has a heavy 2px solid #FA542B border before any message is sent.
+Clicking Add to Cart • Rs. 1,050 on the Top Match gives no inline confirmation/toast (on mobile <700px, even the sidebar Cart (N) counter is hidden!).
+Secondary recommended dishes (Chicken Alfredo, White Sauce Pasta) lack Add to Cart buttons.
+chats is stored in an in-memory new Map(), so refreshing the browser wipes the conversation.
+Expected behavior: Use subtle neutral border when idle, show status feedback + "View cart" link on add, allow adding secondary dishes, and persist chat history in sessionStorage per user.
+Reproduction steps: Open /ai, click a starter prompt, click Add to Cart, then reload (F5).
+Evidence: Screenshots 
+steps/255/media_4.png
+ and 
+steps/255/media_5.png
+; 
+DiscoveryDetails.js#L123
+.
+Root cause: chats is module-scoped memory and onClick dispatches addItem without setting a feedback state.
+Recommendation: Add toast/inline status on add-to-cart, add quick Add buttons to secondary picks, apply .fw-ai-match accent border only when picks.length > 0, and persist chat turns in sessionStorage.
+Implementation effort: Small
+Verification status: Browser verified
+FM-015 — Customer Account and Settings Routes Render Identical Screens; Live Support Chat Misleads
+Location: AccountNav, AccountPage, webPages in 
+apps/web/src/workspaces.js
+, 
+workspaces.js#L558
+User role: Customer
+Severity: Medium
+Current behavior: Clicking Settings in /account navigates to /account/settings, which maps to AccountPage (settingsIdenticalToAccount: true) — there are no settings at all. Meanwhile AccountPage displays a primary button "Start Live Support Chat" that links to /help (static FAQs + local-only report form, not live chat).
+Expected behavior: Remove the redundant Settings link (or build real notification/preference settings) and label the /help button accurately (Open Help & Support).
+Reproduction steps: Open /account and click Settings; inspect Start Live Support Chat.
+Evidence: Browser verification (settingsUrl: ".../account/settings", settingsIdenticalToAccount: true); screenshot 
+steps/284/media_0.png
+.
+Root cause: webPages['/account/settings'] = AccountPage stubbed without a dedicated settings screen.
+Recommendation: Consolidate /account and /account/settings or move password/preferences into /account/settings, and rename "Start Live Support Chat".
+Implementation effort: Small
+Verification status: Browser verified
+FM-016 — My Reviews Nests Two .fw-filter-layout Grids & Hardcodes Broken Pluralization
+Location: AccountLayout, ReviewTable in 
+apps/web/src/workspaces.js
+, 
+apps/web/src/DataTable.js
+User role: Customer, Restaurant Partner
+Severity: Medium
+Current behavior:
+Customer /account/reviews nests FilterPanel + DataTable inside AccountLayout, producing a 3-rail squeeze (AccountNav + narrow Filters + DataTable).
+Both Customer My Reviews and Partner Reviews show "1 reviews" instead of "1 review", and DataTable shows "1 records · current view".
+Expected behavior: Use plural() helper (1 review, 1 record) and place review filters inline above the table inside AccountLayout rather than nesting two sidebars.
+Reproduction steps: Submit 1 customer review and view /account/reviews and /partner/reviews.
+Evidence: Screenshots 
+steps/276/media_3.png
+ and 
+steps/323/media_2.png
+.
+Root cause: AccountLayout and ReviewTable both apply .fw-filter-layout; string literals "reviews" and "records" lack singular/plural formatting.
+Recommendation: Use compact horizontal filter bar when inside AccountLayout and use plural(count, 'review') / plural(count, 'record').
+Implementation effort: Small
+Verification status: Browser verified
+FM-017 — Order IDs, Rider Map Rider-Pin, and Status Labels Are Inconsistent Across Views
+Location: 
+OrderPlacedScreen.js
+, 
+TrackOrderScreen.js
+, 
+DeliveryMap.js
+, 
+workspaces.js
+User role: Customer, Restaurant Partner
+Severity: Medium
+Current behavior:
+On /orders/:id/track and /orders/:id, the left rail shows #FM1796547252636 while the adjacent header shows Order #252636 (.slice(-6)).
+In DeliveryMap SVG fallback, when status === 'Confirmed' (Rider assignment pending), the SVG still renders a bright orange rider marker halfway along the route, falsely implying a rider is already en route.
+On RateOrderScreen / OrderDetailsScreen, an already-reviewed delivered order still shows CTA "Rate Your Order" instead of "Edit Review".
+Expected behavior: Display a uniform order reference format, hide the rider marker until a rider is assigned (picked-up), and reflect review completion on OrderDetails.
+Reproduction steps: Place an order, open /orders/:id/track, inspect left rail vs center header vs map SVG.
+Evidence: Screenshots 
+steps/268/media_5.png
+ and 
+steps/276/media_5.png
+.
+Root cause: Mobile screens slice .slice(-6) while workspaces.js renders raw order.id; DeliveryMap only checks arrived instead of whether delivery is active (onTheWay).
+Recommendation: Standardize one formatOrderId(id) helper across web and mobile; pass showRider to DeliveryMap; show "Edit Your Review" when reviewed.
+Implementation effort: Small
+Verification status: Browser verified
+FM-018 — Over-Fragmented Rider Delivery Flow (7 Screens) & Hardcoded Demo Strings
+Location: 
+RiderDeliveryScreens.js
+, 
+RiderWorkScreens.js
+User role: Rider
+Severity: Medium
+Current behavior:
+Completing one delivery requires navigating 7 sequential pages (Active Delivery → Navigate to Pickup → Confirm Pickup → Navigate to Customer → Delivery Progress → Proof → Completed), with heavy duplication between Active Delivery / Navigate to Pickup and Navigate to Customer / Delivery Progress.
+Hardcoded strings appear regardless of order data: "3.2 km · 9 min drive" (RiderToPickupScreen line 59), "Arrive in about 13 minutes" (RiderToCustomerScreen line 102), "Leave at the door and ring once..." (RiderUpdateStatusScreen line 119), "Customer pickup experience" on the drop-off rating screen (RiderRateScreen line 152), and "Back to Delivery" button on /rider/support even when opened from the sidebar with no active delivery.
+On RiderActiveDeliveryScreen, customer name + neighborhood are duplicated (Ayesha K. · Model Town · Model Town, Lahore).
+On DeliverySummary (right rail), ProofPage still says "Heading to customer" even after arriving at customer.
+Expected behavior: Consolidate rider delivery execution into a streamlined 3–4 step workspace (Pickup → Verify Code → Deliver & Complete) on desktop, remove hardcoded prototype strings, fix "Back to Delivery" copy, and show "Arrived at customer" on the proof step.
+Reproduction steps: Accept RDR-1042 as Rider and step through every delivery stage plus /rider/support and /rider/deliveries/:id/rate.
+Evidence: Screenshots 
+steps/340/media_1.png
+–
+media_7.png
+ and 
+steps/350/media_0.png
+, 
+media_8.png
+.
+Root cause: Direct reuse of phone-sized 1-action-per-screen RN components inside a spacious desktop workspace.
+Recommendation: Create a unified RiderDeliveryWorkspace in apps/web that keeps map, customer/restaurant details, pickup PIN, and status transitions visible without 7 page hops, and replace hardcoded strings with order fields.
+Implementation effort: Medium
+Verification status: Browser verified
+FM-019 — Partner Store & Rider Profile Pages Have Duplicate Log Out Controls & Contradictory Status Timelines
+Location: WorkspaceLayout in 
+apps/web/src/workspaces.js
+, 
+PartnerUnderReviewScreen.js
+, 
+RiderRegistrationScreens.js
+User role: Restaurant Partner, Rider
+Severity: Medium
+Current behavior:
+/partner/store shows two Log Out buttons on the same page (one in the left settings nav via WorkspaceLayout, one in PartnerStoreScreen's sticky footer, plus the header Account modal!).
+Demo Partner /partner/onboarding/status shows Status: Approved while Timeline steps 1 & 2 (Application submitted, Documents under review) show Pending (○).
+Demo Rider /rider/onboarding/status displays Approved with contradictory subtitle "We are reviewing your rider information. You will be able to accept delivery jobs after approval."
+Partner Overview (/partner) buries the critical Accepting Orders online/offline toggle below the orders table and duplicates the table/filter view already on /partner/orders?view=table.
+Expected behavior: Keep a single Logout path (Account menu), ensure demo approved accounts show completed checklist steps & accurate copy, and place Accepting Orders toggle prominently in the Partner Overview header/status bar.
+Reproduction steps: Visit /partner, /partner/store, /partner/onboarding/status, and /rider/onboarding/status.
+Evidence: Screenshots 
+steps/310/media_0.png
+, 
+steps/323/media_3.png
+, 
+media_6.png
+, 
+steps/350/media_7.png
+.
+Root cause: Wrapper nav added a Log Out button without removing mobile screen Log Out buttons; PartnerUnderReviewScreen checks application.submittedAt instead of status === 'Approved'.
+Recommendation: Remove redundant in-page Log Out buttons, fix Approved timeline/copy conditions, and elevate StoreAvailability to the top of Partner Overview.
+Implementation effort: Small
+Verification status: Browser verified
+FM-020 — Partner Menu Reorder (↑/↓ & Drag) Desyncs When DataTable Is Sorted or Filtered
+Location: MenuPage in 
+apps/web/src/workspaces.js
+, 
+apps/web/src/DataTable.js
+User role: Restaurant Partner
+Severity: Medium
+Current behavior: MenuPage computes move(from, to) against the global ordered array, while DataTable independently applies its own column sort (Price, Category, etc.) and MenuPage applies search/category filters. If a partner sorts by Price and clicks ↑/↓ or drags a row, the item reorders in the hidden underlying list rather than visually moving relative to adjacent rows. Also, 12 separate inline Save buttons clutter every row.
+Expected behavior: Disable drag/up/down reorder (with a clear tooltip/hint) whenever a non-order column sort or filter is active, or auto-reset column sort to Order when reordering.
+Reproduction steps: Open /partner/menu, click Price header to sort ascending, then click ↑ on a row.
+Evidence: Source inspection of 
+workspaces.js
+; visual table inspected at 
+steps/323/media_0.png
+.
+Root cause: MenuPage owns order (useSaved), while DataTable encapsulates sort internally without notifying or constraining row-reorder controls.
+Recommendation: Only show active reorder handles when unsorted/unfiltered (or sync sort state), and replace 12 Save buttons with save-on-blur / inline ✓ indicator when dirty.
+Implementation effort: Small
+Verification status: Source identified (table behavior verified in browser)
+FM-021 — Mobile Viewport UX: Filters Push Orders Below Fold & Left Menu Opens Right Drawer
+Location: 
+apps/web/src/Shell.js
+, 
+apps/web/src/desktop.css
+, 
+apps/web/src/DataTable.js
+User role: Customer, Restaurant Partner, Rider (on mobile browsers <= 700px)
+Severity: Medium
+Current behavior:
+On /orders (and /search, /partner/reviews, /rider/history) at 390×844, the expanded Filters panel fills the entire initial 844px viewport, pushing the orders table completely below the fold.
+Clicking the top-left Menu button opens .fw-drawer anchored to the right side of the screen (margin: 0 0 0 auto).
+The ⌘ K keyboard shortcut button remains visible in the 390×844 mobile header where keyboard shortcuts are rarely applicable.
+Expected behavior: Collapse Filters behind a toggle/accordion on <700px, anchor the navigation drawer to the left (margin: 0 auto 0 0) matching the top-left Menu trigger, and hide the ⌘ K hint button on small touch viewports.
+Reproduction steps: View /orders and open Menu at 390×844.
+Evidence: Screenshots 
+steps/300/media_0.png
+ and 
+steps/300/media_1.png
+.
+Root cause: FilterPanel is always expanded inside .fw-filter-layout; .fw-drawer uses right-margin auto; .fw-header-actions never hides the palette trigger on mobile.
+Recommendation: Make FilterPanel collapsible below 700px, align .fw-drawer left, and put Command palette inside the mobile nav drawer or hide on touch screens.
+Implementation effort: Small
+Verification status: Browser verified
+FM-022 — Multi-Tab localStorage Races & Direct URL Reload on Active Delivery
+Location: 
+apps/mobile/src/storage/persistence.js
+, 
+apps/web/src/workspaces.js
+User role: All roles
+Severity: Medium
+Current behavior:
+Opening two tabs on http://localhost:8082 (e.g. Customer in tab 1, Partner in tab 2) has no window.addEventListener('storage', ...) synchronization. Each tab's Redux store writes stale snapshots over foodmind_session_v1, foodmind_cart_v2, and orders.
+When a Rider reloads directly on /rider/deliveries/:id in an API session before syncRiderData() finishes, rider.activeDelivery is null, so WorkspaceLayout lets RiderActiveDeliveryScreen render "No active delivery" instead of a loading state (ResourcePage only fetches /orders/:orderId, not deliveryId).
+Expected behavior: Listen to storage events to sync/warn across tabs, and show a loading state on /rider/deliveries/:id until initial syncRiderData() resolves.
+Reproduction steps: Inspect persistence.js (no storage listener) and workspaces.js lines 541–547 vs Desktop.js lines 63–81 (ResourcePage only checks page.params.orderId).
+Evidence: Source verified in 
+persistence.js
+ and 
+workspaces.js
+.
+Root cause: Mobile AsyncStorage abstraction does not bridge browser storage events; ResourcePage omitted deliveryId.
+Recommendation: Add cross-tab storage listener in web bootstrap (Desktop.js) and fetch/wait for activeOrder when landing directly on /rider/deliveries/:deliveryId.
+Implementation effort: Medium
+Verification status: Source identified
+Low Severity
+FM-023 — Public Pages Visual & Flow Rough Edges (/ Landing, /sign-up, /become-a-rider)
+Location: 
+apps/web/src/PublicPages.js
+, 
+apps/web/src/desktop.css
+User role: Public / Unauthenticated
+Severity: Low
+Current behavior:
+Landing cards say "STEP 01 For Diners", "STEP 02 For Restaurant Partners", "STEP 03 For Riders" (implying sequential steps rather than separate user roles).
+Static feature pills (AI-curated picks, Live order tracking, Partner & rider portals) resemble clickable buttons.
+/become-a-rider is a sparse redundant wrapper card whose only primary action is another "Become a Rider" button linking to /sign-up/rider.
+Role tabs (Customer | Partner | Rider) on /sign-up show default browser underlines inside pill tabs; header Sign In / Get Started buttons have cramped 4px 8px padding; hero image Urban_Bites_Warm_Ambient_Interior.png (388×250px natural) upscales 1.57× to 608×360px.
+Expected behavior: Remove "STEP 01–03" labels, differentiate static badges from interactive chips, route "Become a Rider" directly to /sign-up/rider (or make /become-a-rider a rich informational page), remove underlines on buttons/tabs, and supply higher-res hero photography.
+Reproduction steps: Visit /, /sign-up, and /become-a-rider.
+Evidence: Screenshots 
+steps/214/media_0.png
+, 
+steps/221/media_2.png
+, 
+steps/221/media_3.png
+.
+Root cause: Literal translation of mobile Splash → RiderWelcome → Register screens and generic base CSS rules (a { text-underline-offset: 3px }, .fw-button { padding: 4px 8px }).
+Recommendation: Polish public CSS button/tab styles and streamline Rider signup entry.
+Implementation effort: Small
+Verification status: Browser verified
+FM-024 — Missing Reduced-Motion Support, Small Touch Targets, and Dish Media Gaps
+Location: 
+apps/web/src/desktop.css
+, 
+apps/mobile/src/data/foodPhotos.js
+, 
+apps/web/src/workspaces.js
+User role: All roles
+Severity: Low
+Current behavior:
+desktop.css defines no @media (prefers-reduced-motion: reduce) rules, and interactive controls default to min-height: 32px (under the 44×44px touch-target target on mobile/tablet).
+Margherita Pizza, Chicken Biryani, and Chicken Karahi have no food photography (falling back to emoji tiles), while Chicken_Wrap.png is monochrome/grayscale alongside full-color dishes.
+Header search bar placeholder always says "Search FoodMind" even in Partner (/partner/orders) and Rider (/rider/history) portals.
+Native FileDropzone shows raw <input type="file"> "Choose File No file chosen" inside .fw-drop rather than a styled dropzone button; <fieldset className="fw-row"> in Partner Onboarding shows an unstyled default browser border.
+404 "Page not found" renders a "Try again" button that reloads the same broken URL.
+Expected behavior: Consistent full-color photography for all menu dishes, role-contextual header search placeholders, styled file dropzones/fieldsets, >=40–44px touch targets on coarse pointers, and @media (prefers-reduced-motion: reduce) CSS.
+Reproduction steps: View /search (see Chicken Wrap grayscale and emoji pizza), /partner/onboarding, and /nonexistent-route.
+Evidence: Screenshots 
+steps/252/media_0.png
+, 
+steps/284/media_6.png
+, 
+steps/377/media_0.png
+.
+Root cause: Shared asset gaps and minimal unstyled HTML elements (fieldset, input[type=file], Recovery).
+Recommendation: Add photos for the 3 missing dishes + color Chicken Wrap, hide raw file input behind custom dropzone label, style fieldset, contextualize search placeholder, and remove Try again on 404.
+Implementation effort: Small
+Verification status: Browser verified
+D. Page-by-Page Review
+Public Pages
+Landing (/): Clear hero messaging and warm palette, responsive 3-card section. Issues: "STEP 01–03" mislabels user roles as steps; static pills mimic buttons; cramped header buttons and underlined header links; 1.57× upscaled hero photo (388×250 → 608×360).
+Sign In (/sign-in) & Sign Up (/sign-up, /sign-up/:role): Split hero + centered card works cleanly across viewports; ?next= redirect and Show/Hide password work. Issues: API 500 displays "Email or password is incorrect."; Customer/Partner/Rider tabs show default underlines; lacks upfront password rule helper text on web Sign Up.
+Become a Rider (/become-a-rider): Redundant empty interstitial card with a duplicate "Become a Rider" button. Should route straight to /sign-up/rider or present rider value props/requirements.
+Customer Pages
+Home (/home): Hero AI craving input + category toolbar work smoothly. Issues: 3-card grid inside a 4-column layout leaves a blank 4th slot; 1024×768 misaligns card Add buttons when titles wrap; 768×1024 breaks sidebar "DELIVERING TO" overflow; self-referential underlined "Home" breadcrumb; Account duplicates My Orders icon.
+Search (/search): Live URL-persisted filters, natural-language budget/dietary matching (Vegan sushi under Rs. 300), and "No matching dishes" state work well. Issues: Add to cart hidden at opacity: 0 on hover desktops; Saved views feature adds clutter to dish discovery; duplicate search bars (header + sidebar) and duplicate Deliver to banner; grayscale Chicken Wrap and missing photos on 3 dishes.
+Restaurant Detail (/restaurants/:restaurantId): Master-detail menu list + sticky right dish preview works. Issues: Dish titles look like secondary buttons (aria-pressed), no direct link on the list item to /dishes/:dishId, Add to cart hidden on hover desktops, duplicate Deliver to bar.
+Dish Details (/dishes/:dishId): Photo zoom modal (Escape closes cleanly), favorites toggle, Extra Chicken (+Rs. 200) price calculation, and inline cart status all work. Issues: Quantity input stretches to ~250px instead of a compact stepper; image container shows white inner border on light gray background.
+FoodMind AI (/ai): Conversational multi-turn flow, starter chips, feedback toggles, Show more, and Compare Dishes link work with clean offline fallback. Issues: Bright orange border when empty; silent Add to Cart with zero confirmation toast; non-top picks cannot be added directly; chat history resets on page refresh.
+Compare Dishes (/compare): Prevents picking duplicate dishes in dropdowns and highlights best match. Issues: Only compares 3 rows (Rating, Price, Category), lacks photos/tags/descriptions, and only allows adding the winning dish to cart.
+Cart (/cart): Responsive 2-column layout, working − / + quantity steppers, confirmation modals for item removal and Clear cart, and live bill math. Issues: Delivery Instructions pills are lost on checkout (pure UI theater); mobile 390×844 pushes Checkout button below the fold.
+Checkout (/checkout): Clean summary rail, address guard, seamless round-trip to /account/addresses/new?from=checkout, and idempotent submission state (busy). Issues: Does not receive/submit delivery instructions; disabled Schedule / Card / EasyPaisa / JazzCash cards take significant space.
+Order Placed (/orders/:orderId/confirmation): Clear confirmation feedback and CTAs. Issues: Missing <h1> (ScreenFrame drops title), truncated order ID (#252636 vs #FM1796547252636).
+Track Order (/orders/:orderId/track): Demo stage progression works cleanly and syncs with Partner/Order Details. Issues: Missing <h1>, mismatched IDs between rail and title, orphan "Open Support" in 2-col grid, and SVG draws a rider halfway along route before any rider is assigned.
+My Orders (/orders): Live order progress banner, CSV export, print stylesheet, sorting, and bulk cancellation of eligible orders work well. Issues: "1 records" grammar; mobile 390×844 puts full Filters above the table.
+Order Details (/orders/:orderId): Displays itemized receipt, fees, address, and reorder/cancel. Issues: Stretched mobile card layout; "Rate Your Order" wraps onto 2 lines in the footer and remains labeled "Rate Your Order" even after review submission.
+Rate Order (/orders/:orderId/review): Dish selector chips, 1–5 star controls, tags, and point reward work locally. Issues: Fire-and-forget saveApiReview swallows API errors; missing <h1>; sticky footer floats wide.
+Account & Subpages (/account, /account/settings, /account/profile, /account/addresses*, /account/reviews, /account/rewards):
+/account & /account/settings are identical duplicates; "Start Live Support Chat" misleads to static FAQs.
+/account/profile stretches mobile inputs across ~900px, clips "Change password" placeholder row above sticky footer.
+/account/addresses 3-column squeeze when adding/editing wraps "Street / House / Block" across 3 lines and shows "Return to Checkout" even before any address exists.
+/account/reviews nests two .fw-filter-layout sidebars and says "1 reviews".
+/account/rewards stretches mobile banner full-width and only issues local "demo vouchers" not usable at checkout.
+Help & Support (/help, /orders/:orderId/help): FAQ search/expand and local report saving work. Issues: Missing <h1>, uncarded full-width mobile layout, and backend submission is unimplemented.
+Restaurant Partner Pages
+Overview (/partner): Greeting, KPI cards, and cross-role visibility of local customer orders work. Issues: Accepting Orders switch sits below the fold under the table; duplicates /partner/orders?view=table; quick actions mix a primary button with plain underlined links; self-referential breadcrumb.
+Live Orders (/partner/orders): 3-lane Kanban (Incoming, Preparing, Monitor Pickup) collapses cleanly via container query (@container), and view toggle (Pipeline / All orders table) works. Issues: No 1-click Accept on Incoming cards (forces 3-screen flow); Load sample orders button only appears in Table or Overview, not in the empty Pipeline view; fires duplicate 10s polls in API mode.
+New Order (/partner/orders/:id/new), Preparing (/preparing), & Update Pickup Status (/pickup): State transitions (Accept → Ready → Picked Up + Delay 5 min) work locally. Issues: Missing <h1>; "Accept Order" wraps onto 2 lines; PartnerOrderStatusScreen breaks badly in 2-col .fw-shared-content grid (QUICK ACTIONS and buttons jump columns when stages change).
+Menu Management (/partner/menu) & Item Editor (/partner/menu/new, /:id/edit): Inline price save, availability toggle, Undo/Redo, bulk actions, and dirty-cancel confirmation work well. Issues: 12 repeated disabled Save buttons; sorting by Price desyncs ↑/↓/drag order; raw <input type="file"> inside dropzone; changes do not persist to MySQL.
+Reviews (/partner/reviews): Rating breakdown pills and filters work. Issues: "1 reviews" / "1 records" grammar; does not load API customer reviews.
+Store (/partner/store), Edit Store (/store/edit), Onboarding (/partner/onboarding), & Status (/partner/onboarding/status):
+Store has duplicate Log Out buttons (left rail + footer) and empty peach cover area.
+Edit Store stretches mobile inputs and clips bottom controls.
+Onboarding uses unstyled browser <fieldset> border and raw file inputs; files risk overflowing localStorage; Demo Application Status shows steps 1–2 Pending while step 3 is Approved.
+Customer Preview (/partner/preview/home): Properly strips Add buttons and shows preview banner, while inheriting Home/Search issues (3-card 4-col gap, duplicate Deliver to bar).
+Rider Pages
+Delivery Jobs (/rider/jobs) & Offer Details (/rider/offers/:requestId): Online/offline toggle, filter dropdown (All, Under 3 km, Highest fee), and WebSocket live badge (useRiderRealtime) are wired. Issues: Empty Delivery Details right panel looks orphaned before an offer is active; plain underlined sample links; curved green left border clips card radius.
+Active Delivery (.../deliveries/:id), To Pickup (/pickup), Confirm Pickup (/confirm-pickup), To Customer (/drop-off), Progress (/progress), Proof (/proof), Completed (/completed), Rate (/rate):
+Pickup PIN validation (8421 in demo) and proof upload work.
+Excessive 7-screen step count; duplicate "Model Town" address string; hardcoded "9 min drive", "13 minutes", "Leave at the door...", "Customer pickup experience"; Delivery Details right rail says "Heading to customer" even on Proof step; reloading direct delivery URLs in API mode lacks loading state.
+Earnings (/rider/earnings) & History (/rider/history): Week filter and CSV/Print work. Issues: Today reads Rs. 0 after completing a today-dated demo delivery; mobile bar chart omitted on web.
+Profile (/rider/profile), Edit Profile (/edit), Documents (/documents), Onboarding (/rider/onboarding, /status), & Support (/rider/support):
+Missing <h1> on RN screens; vehicle chips clipped on /edit; Approved status page shows "We are reviewing your rider information..."; /rider/support footer reads "Back to Delivery" even without an active delivery.
+E. Proposed Design Improvements
+Unify the Desktop Component Language (Retire Stretched RN Screens on Web):
+
+Update 
+ScreenFrame
+ to render a proper .fw-page-head with <h1>{title}</h1> and subtitle, eliminating all <h1>-less screens.
+Replace the global .fw-shared-content { grid-template-columns: repeat(2, 1fr) } hack with explicit web layouts (Max-width 720px centered form cards for EditProfile, EditRestaurantProfile, RiderEditProfile, RateOrder, Rewards, HelpSupport; structured two-column workspace panels for TrackOrder, OrderDetails, PartnerOrderStatus, and RiderDelivery).
+Standardize button styles across HTML/RN (min-height: 40px, padding: 8px 16px, white-space: nowrap on action buttons so "Accept Order" and "Rate Your Order" never wrap onto two lines).
+Accessible Color & Typography Tokens:
+
+Adjust 
+colors.js
+ foreground tokens so every button, link, secondary caption, badge, and status pill clears 4.5:1 WCAG 2.2 AA contrast while preserving the warm cream #FFFAF6 and vibrant coral-orange identity (using #C93B17–#D43F19 for text/fill contrast where white text is placed, #68605B for secondary text, #157A4C for success text, and #945800 for amber text/stars).
+Set body { font-family: system-ui, -apple-system, sans-serif; } globally in desktop.css so no portal/fallback element defaults to Times New Roman.
+Streamlined Role Workflows:
+
+Customer: Remove duplicate Deliver to banners inside <main> when desktop sidebar is visible; keep Add to cart buttons permanently visible on /search and /restaurants/:id; add quick-add buttons + toast feedback on /ai; add quantity steppers on /dishes/:id; carry Delivery Instructions from Cart into Checkout and Order API; balance Home recommendation grid to 4 items.
+Partner: Pin Accepting Orders toggle to the top header/toolbar of /partner; add quick Accept (20m) button right on Kanban Incoming cards so kitchen staff don't have to leave the board during rush hour; add Load sample orders in empty Pipeline view; remove duplicate Log Out in Store subnav; replace 12 Save buttons on Menu with dirty-state inline save.
+Rider: Consolidate the 7-screen delivery stepper into an integrated 3-phase split workspace (1. Head to Pickup & Enter PIN, 2. Deliver & Optional Proof, 3. Summary & Rate) with live route/status panel on the right, cutting 4 redundant clicks per delivery.
+Responsive Polish:
+
+Fix .fw-sidebar-delivery media-query cascade order so 701px–1023px rail collapses cleanly without horizontal scroll.
+On <=700px, collapse FilterPanel by default inside a <details> bar (Filters (N)), open the mobile navigation drawer from the left edge (margin: 0 auto 0 0), hide ⌘ K button, and pin Cart/Checkout CTA cleanly.
+F. Prioritized Implementation Roadmap
+Phase 1: Critical Bugs & Broken Functionality
+Quick Wins (Small Effort)
+Fix signInWithPassword in 
+session.js
+ + PublicPages.js so API 5xx errors report service unavailability instead of "Email or password is incorrect."; wrap /health DB ping in try/catch. (Touches shared mobile session.js & apps/api)
+Persist deliveryNote in cartSlice, surface in CheckoutPage, and send note in checkout() / placeApiOrder(). (Touches shared cartSlice.js, orderThunks.js, apiThunks.js)
+Fix Rider Today earnings reconciliation in 
+RiderWorkspace.js
+. (Web-only)
+Add file size cap & user-visible localStorage quota error handling in 
+Onboarding.js
+ and 
+persistence.js
+. (Touches shared persistence.js)
+Await and handle failures in RateOrderScreen saveApiReview(). (Touches shared mobile screen)
+Larger Engineering Effort (Large)
+Implement real backend Partner Menu CRUD, Store Profile update, and Partner/Rider Onboarding endpoints in apps/api + MySQL so web Partner actions persist cleanly instead of breaking API Checkout. (Touches apps/api & shared Redux thunks)
+Phase 2: UX Friction & Workflow Improvements
+Quick Wins (Small)
+Make Add to cart always visible on /search & /restaurants/:id; add toast feedback & secondary item Add buttons on /ai; add quantity stepper on /dishes/:id; persist /ai chat in sessionStorage. (Web-only)
+Deduplicate /account vs /account/settings, rename "Start Live Support Chat", remove "Return to Checkout" when zero addresses exist, and remove /become-a-rider double-hop. (Web-only)
+Elevate Accepting Orders toggle to top of /partner, add Load sample orders in empty Pipeline, remove duplicate Log Out on /partner/store, fix Approved timeline copy on Partner/Rider status screens, and fix "Back to Delivery" on /rider/support. (Web + shared RN status screens)
+Lock/warn MenuPage reorder handles when table sort/filter is active and replace per-row disabled Save buttons. (Web-only)
+Medium Effort
+Add direct 1-click Accept (20m) on Partner Kanban Incoming cards and build a streamlined 3-step RiderDeliveryWorkspace replacing the 7-screen mobile hop sequence. (Web-only)
+Phase 3: UI Consistency & Visual Polish
+Quick Wins (Small)
+Fix .fw-sidebar-delivery CSS cascade bug at <=1023px and card footer alignment (flex: 1) at 1024×768; collapse FilterPanel and left-align .fw-drawer on <=700px. (Web-only)
+Fix ScreenFrame to render <h1>{title}</h1> and remove blind 2-col .fw-shared-content flattening; replace stretched mobile form styles on Profile, Edit Store, Rewards, Help, and Order Details with clean max-width cards. (Web-only)
+Standardize formatOrderId, fix "1 reviews" / "1 records" pluralization, hide DeliveryMap rider pin until picked-up, add missing Account / Overview / Bell icons in packages/ui, style <fieldset> & FileDropzone, and supply consistent dish photos. (Touches packages/ui/components/Icon.js & shared DeliveryMap.js / foodPhotos.js)
+Phase 4: Performance & Real-Time Improvements
+Medium Effort
+Extend WebSocket realtime (useOrderRealtime) to Customer and Partner in 
+Desktop.js
+, eliminate duplicate 10s polling in OrdersPage, and sync restaurant online status via API. (Touches shared realtime hook if shared)
+Route-split Customer, Partner, and Rider bundles in 
+routes.js
+ using React.lazy / Suspense to shrink initial 8.52 MB bundle. (Web-only)
+Add cross-tab storage synchronization and loading states on direct /rider/deliveries/:deliveryId reloads. (Web-only)
+Phase 5: Accessibility & Production-Readiness Improvements
+Quick Wins (Small)
+Update 
+colors.js
+ tokens to pass WCAG 2.2 AA >=4.5:1 contrast across all foreground/background pairs. (Touches packages/ui — shared with mobile)
+Add @media (prefers-reduced-motion: reduce) and >=44px touch targets on coarse pointers in desktop.css; remove "Try again" reload button on 404. (Web-only)
+Add client error reporting in PageBoundary and configure persistent idempotency / .env validation on apps/api. (Web + apps/api)
+G. Audit Coverage & Limitations
+Environment & Backend Limitation
+Database blocker: MySQL (127.0.0.1:3306) is not installed or running in this local Windows environment (apps/api/.env and apps/web/.env do not exist). Consequently:
+Live API login failure handling (HTTP 500 → misleading "Email or password is incorrect.") was verified live with npm run api running against the missing DB.
+All authenticated browser walkthroughs (demo@food.com, partner@food.com, rider@food.com, and newpartner@test.com) were executed in local offline demo mode after stopping the unconfigured API server.
+True multi-session backend persistence, WebSocket delivery.offer / order.* broadcasts, POST /api/ai/chat with Gemini, and Mapbox Static Images (GET /api/v1/maps/orders/:id) could not be exercised live in the browser and were audited via source inspection of apps/api, apps/mobile/src/services, and apps/web.
+Route & Workflow Coverage Checklist
+Area / Route	Status	Notes
+/ (Landing), /sign-in, /sign-up, /sign-up/:role, /become-a-rider	Tested with issues	Verified desktop layout, API 500 login bug, tab underline styling, redundant /become-a-rider
+/home, /search, /restaurants/:id, /dishes/:id, /compare, /ai	Tested with issues	Verified 4-col empty slot, hidden hover Add to cart, No Match, zoom modal, AI local fallback, missing toast
+/cart, /checkout, /account/addresses/new?from=checkout	Tested with issues	Verified quantity steppers, bill math, address guard, lost delivery instructions
+/orders, /orders/:id, /orders/:id/confirmation, /orders/:id/track, /orders/:id/review	Tested with issues	Verified full local order lifecycle (Confirmed → Delivered → Reviewed → +40 pts), missing <h1>, grid/ID/plural bugs
+/account, /account/settings, /account/profile, /account/addresses, /account/reviews, /account/rewards, /help	Tested with issues	Verified duplicate /account/settings, stretched forms, nested review layout, demo-only rewards
+/partner, /partner/orders, /partner/orders/:id/new, /preparing, /pickup	Tested with issues	Verified customer local order arrival, Kanban, sample load, broken 2-col grid on status screen
+/partner/menu, /partner/menu/new, /partner/reviews, /partner/store, /store/edit, /partner/onboarding, /status, /partner/preview/home	Tested with issues	Verified inline price edit + Undo, new partner onboarding guard, duplicate Log Out, timeline contradiction
+/rider/jobs, /rider/offers/:id, /rider/deliveries/:id/*, /rider/earnings, /history, /profile/*, /onboarding/*, /support	Tested with issues	Verified full 7-step local delivery + wrong/correct PIN (8421), Today: Rs. 0 bug, hardcoded strings, missing <h1>
+Responsive viewports (1920, 1440, 1366, 1024, 768, 390) & Shell overlays (Ctrl+K, Notifications, Drawer, Reload, 404, Cross-role guard)	Tested with issues	Verified 768×1024 sidebar overflow bug, 1024 card misalignment, 390 filter fold & right drawer, 8.52 MB bundle
+/partner/menu/:itemId/edit, /orders/:orderId/help, /account/addresses/:addressId/edit, /rider/onboarding/documents	Reviewed through source code only	Share exact components (MenuEditor, HelpSupportScreen, AddressesPage, Onboarding) with tested sibling routes
+API-backed DB checkout, WebSocket delivery.offer / order.* propagation, Mapbox PNGs, Gemini AI	Blocked (MySQL / .env unavailable)	Documented via source code inspection of apps/api/src/ and apps/mobile/src/redux/apiThunks.js
+No workspace files, configurations, or database schemas were modified during this audit.
+
+

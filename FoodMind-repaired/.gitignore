@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+dist/
+tmp/
+coverage/
+apps/mobile/android/.gradle/
+apps/mobile/android/local.properties
+apps/mobile/android/app/build/
+apps/mobile/android/build/
+*.log
+.env
+.env.*
+!**/.env.example
+apps/api/.env
+apps/mobile/android/.gradle-home/

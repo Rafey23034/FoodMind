@@ -1,0 +1,582 @@
+[
+  {
+    "id": "urban-bites",
+    "ownerId": "demo-partner-urban-bites",
+    "name": "Urban Bites",
+    "cuisine": "Burgers • Pasta • Pizza • More",
+    "description": "Burgers, pasta, pizza, crispy sides and more, all from Urban Bites.",
+    "symbol": "🍔",
+    "imageRef": "Urban_Bites_Warm_Ambient_Interior.png",
+    "ratingAverage": 4.7,
+    "ratingCount": 0,
+    "prepTimeLabel": "25-35 min",
+    "deliveryFee": 150,
+    "location": {
+      "lat": 31.5204,
+      "lng": 74.3587
+    },
+    "address": "Fictional Plaza, Main Boulevard, Lahore (demo)",
+    "phone": "+920000000001",
+    "status": "active",
+    "acceptingOrders": true,
+    "isDemo": true,
+    "menuItems": [
+      {
+        "id": "creamy-pasta",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Creamy Chicken Pasta",
+        "category": "Pasta",
+        "price": 1050,
+        "description": "Creamy fettuccine pasta with grilled chicken, parmesan, herbs and signature white sauce.",
+        "tags": [
+          "chicken",
+          "creamy",
+          "pasta",
+          "italian"
+        ],
+        "symbol": "🍝",
+        "rating": 4.8,
+        "ratingCount": 0,
+        "recommended": true,
+        "available": true,
+        "status": "active",
+        "sortOrder": 10,
+        "options": [
+          {
+            "id": "extra-chicken",
+            "name": "Extra Chicken",
+            "priceDelta": 200,
+            "available": true
+          }
+        ],
+        "imageRef": "Creamy_Chicken_Pasta.png",
+        "featuredImageRef": "Creamy_Fettuccine_Alfredo_Pasta.png",
+        "isDemo": true
+      },
+      {
+        "id": "zinger-burger",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Zinger Burger",
+        "category": "Burgers",
+        "price": 790,
+        "description": "Crispy chicken fillet, lettuce and house sauce in a soft bun.",
+        "tags": [
+          "chicken",
+          "crispy",
+          "burger"
+        ],
+        "symbol": "🍔",
+        "rating": 4.7,
+        "ratingCount": 0,
+        "recommended": true,
+        "available": true,
+        "status": "active",
+        "sortOrder": 20,
+        "options": [
+          {
+            "id": "extra-chicken",
+            "name": "Extra Chicken",
+            "priceDelta": 200,
+            "available": true
+          }
+        ],
+        "imageRef": "Fire_Burger.png",
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "classic-smash",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Classic Smash Burger",
+        "category": "Burgers",
+        "price": 890,
+        "description": "Beef patty, cheddar cheese, caramelized onion and special sauce.",
+        "tags": [
+          "beef",
+          "burger",
+          "cheese"
+        ],
+        "symbol": "🍔",
+        "rating": 4.7,
+        "ratingCount": 0,
+        "recommended": true,
+        "available": true,
+        "status": "active",
+        "sortOrder": 30,
+        "options": [],
+        "imageRef": "Classic_Smash_Burger.png",
+        "featuredImageRef": "Juicy_Smash_Double_Cheeseburger.png",
+        "isDemo": true
+      },
+      {
+        "id": "fire-burger",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Fire Burger",
+        "category": "Burgers",
+        "price": 820,
+        "description": "Spicy chicken burger served with a tangy chili sauce.",
+        "tags": [
+          "chicken",
+          "spicy",
+          "burger"
+        ],
+        "symbol": "🌶️",
+        "rating": 4.6,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 40,
+        "options": [
+          {
+            "id": "extra-chicken",
+            "name": "Extra Chicken",
+            "priceDelta": 200,
+            "available": true
+          }
+        ],
+        "imageRef": "Fire_Burger.png",
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "loaded-fries",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Loaded Fries",
+        "category": "Sides",
+        "price": 420,
+        "description": "Crispy fries topped with creamy cheese sauce.",
+        "tags": [
+          "fries",
+          "potato",
+          "cheese"
+        ],
+        "symbol": "🍟",
+        "rating": 4.6,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 50,
+        "options": [],
+        "imageRef": "Loaded_Fries.png",
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "chicken-wrap",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Chicken Wrap",
+        "category": "Sides",
+        "price": 650,
+        "description": "Chicken, lettuce and garlic sauce in a soft tortilla.",
+        "tags": [
+          "chicken",
+          "wrap"
+        ],
+        "symbol": "🌯",
+        "rating": 4.4,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 60,
+        "options": [
+          {
+            "id": "extra-chicken",
+            "name": "Extra Chicken",
+            "priceDelta": 200,
+            "available": true
+          }
+        ],
+        "imageRef": "Chicken_Wrap.png",
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "chicken-alfredo",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Chicken Alfredo",
+        "category": "Pasta",
+        "price": 1100,
+        "description": "Alfredo pasta with chicken, cream and parmesan.",
+        "tags": [
+          "chicken",
+          "pasta",
+          "creamy",
+          "white sauce"
+        ],
+        "symbol": "🍝",
+        "rating": 4.6,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 70,
+        "options": [
+          {
+            "id": "extra-chicken",
+            "name": "Extra Chicken",
+            "priceDelta": 200,
+            "available": true
+          }
+        ],
+        "imageRef": "Creamy_Fettuccine_Alfredo_Pasta.png",
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "margherita-pizza",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Margherita Pizza",
+        "category": "Pizza",
+        "price": 1200,
+        "description": "Mozzarella, tomato sauce and fresh basil on a crisp crust.",
+        "tags": [
+          "pizza",
+          "cheese",
+          "vegetarian"
+        ],
+        "symbol": "🍕",
+        "rating": 4.6,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 80,
+        "options": [],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "pepperoni-pizza",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Pepperoni Pizza",
+        "category": "Pizza",
+        "price": 1450,
+        "description": "Pepperoni slices and mozzarella with tomato sauce.",
+        "tags": [
+          "pizza",
+          "pepperoni",
+          "cheese"
+        ],
+        "symbol": "🍕",
+        "rating": 4.5,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 90,
+        "options": [],
+        "imageRef": "Pepperoni_Pizza.png",
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "chicken-biryani",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Chicken Biryani",
+        "category": "Desi",
+        "price": 550,
+        "description": "Fragrant rice with spiced chicken and raita.",
+        "tags": [
+          "chicken",
+          "rice",
+          "spicy",
+          "desi"
+        ],
+        "symbol": "🍛",
+        "rating": 4.7,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 100,
+        "options": [
+          {
+            "id": "extra-chicken",
+            "name": "Extra Chicken",
+            "priceDelta": 200,
+            "available": true
+          }
+        ],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "chicken-karahi",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "Chicken Karahi",
+        "category": "Desi",
+        "price": 1350,
+        "description": "Chicken cooked in tomato masala, ginger and green chili.",
+        "tags": [
+          "chicken",
+          "curry",
+          "desi"
+        ],
+        "symbol": "🍲",
+        "rating": 4.6,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 110,
+        "options": [
+          {
+            "id": "extra-chicken",
+            "name": "Extra Chicken",
+            "priceDelta": 200,
+            "available": true
+          }
+        ],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "white-sauce-pasta",
+        "restaurantId": "urban-bites",
+        "ownerId": "demo-partner-urban-bites",
+        "name": "White Sauce Pasta",
+        "category": "Pasta",
+        "price": 950,
+        "description": "Rich white sauce pasta topped with herbs.",
+        "tags": [
+          "pasta",
+          "creamy",
+          "white sauce"
+        ],
+        "symbol": "🍝",
+        "rating": 4.5,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 120,
+        "options": [],
+        "imageRef": "Creamy_Fettuccine_Alfredo_Pasta.png",
+        "featuredImageRef": null,
+        "isDemo": true
+      }
+    ]
+  },
+  {
+    "id": "spice-route",
+    "ownerId": "demo-partner-spice-route",
+    "name": "Spice Route Kitchen",
+    "cuisine": "Desi • BBQ • Desserts",
+    "description": "Fictional demo kitchen serving desi comfort food and charcoal BBQ.",
+    "symbol": "🍛",
+    "imageRef": null,
+    "ratingAverage": 4.5,
+    "ratingCount": 0,
+    "prepTimeLabel": "30-40 min",
+    "deliveryFee": 120,
+    "location": {
+      "lat": 31.4697,
+      "lng": 74.2728
+    },
+    "address": "Fictional Market, Block A, Lahore (demo)",
+    "phone": "+920000000002",
+    "status": "active",
+    "acceptingOrders": true,
+    "isDemo": true,
+    "menuItems": [
+      {
+        "id": "seekh-kebab-roll",
+        "restaurantId": "spice-route",
+        "ownerId": "demo-partner-spice-route",
+        "name": "Seekh Kebab Roll",
+        "category": "Desi",
+        "price": 480,
+        "description": "Charcoal-grilled seekh kebab, onion and mint chutney in a paratha wrap.",
+        "tags": [
+          "beef",
+          "wrap",
+          "desi",
+          "spicy"
+        ],
+        "symbol": "🌯",
+        "rating": 4.6,
+        "ratingCount": 0,
+        "recommended": true,
+        "available": true,
+        "status": "active",
+        "sortOrder": 10,
+        "options": [],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "mutton-pulao",
+        "restaurantId": "spice-route",
+        "ownerId": "demo-partner-spice-route",
+        "name": "Mutton Pulao",
+        "category": "Desi",
+        "price": 980,
+        "description": "Slow-cooked mutton and fragrant rice with whole spices and kachumber.",
+        "tags": [
+          "mutton",
+          "rice",
+          "desi"
+        ],
+        "symbol": "🍚",
+        "rating": 4.7,
+        "ratingCount": 0,
+        "recommended": true,
+        "available": true,
+        "status": "active",
+        "sortOrder": 20,
+        "options": [],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "daal-chawal",
+        "restaurantId": "spice-route",
+        "ownerId": "demo-partner-spice-route",
+        "name": "Daal Chawal",
+        "category": "Desi",
+        "price": 380,
+        "description": "Tempered yellow lentils with steamed rice and pickle.",
+        "tags": [
+          "vegetarian",
+          "rice",
+          "desi"
+        ],
+        "symbol": "🍛",
+        "rating": 4.4,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 30,
+        "options": [],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "chicken-tikka-plate",
+        "restaurantId": "spice-route",
+        "ownerId": "demo-partner-spice-route",
+        "name": "Chicken Tikka Plate",
+        "category": "BBQ",
+        "price": 890,
+        "description": "Two chicken tikka pieces with naan, salad and raita.",
+        "tags": [
+          "chicken",
+          "bbq",
+          "desi"
+        ],
+        "symbol": "🍗",
+        "rating": 4.6,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 40,
+        "options": [
+          {
+            "id": "extra-naan",
+            "name": "Extra Naan",
+            "priceDelta": 60,
+            "available": true
+          }
+        ],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "garlic-naan",
+        "restaurantId": "spice-route",
+        "ownerId": "demo-partner-spice-route",
+        "name": "Garlic Naan",
+        "category": "Breads",
+        "price": 120,
+        "description": "Tandoor-baked naan brushed with garlic butter.",
+        "tags": [
+          "bread",
+          "vegetarian"
+        ],
+        "symbol": "🫓",
+        "rating": 4.5,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 50,
+        "options": [],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "kheer",
+        "restaurantId": "spice-route",
+        "ownerId": "demo-partner-spice-route",
+        "name": "Kheer",
+        "category": "Desserts",
+        "price": 260,
+        "description": "Slow-cooked rice pudding with cardamom and pistachio.",
+        "tags": [
+          "dessert",
+          "sweet",
+          "vegetarian"
+        ],
+        "symbol": "🍮",
+        "rating": 4.5,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 60,
+        "options": [],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      },
+      {
+        "id": "mint-lemonade",
+        "restaurantId": "spice-route",
+        "ownerId": "demo-partner-spice-route",
+        "name": "Mint Lemonade",
+        "category": "Drinks",
+        "price": 220,
+        "description": "Fresh lemon and mint, lightly sweetened.",
+        "tags": [
+          "drink",
+          "vegetarian"
+        ],
+        "symbol": "🍹",
+        "rating": 4.3,
+        "ratingCount": 0,
+        "recommended": false,
+        "available": true,
+        "status": "active",
+        "sortOrder": 70,
+        "options": [],
+        "imageRef": null,
+        "featuredImageRef": null,
+        "isDemo": true
+      }
+    ]
+  }
+]

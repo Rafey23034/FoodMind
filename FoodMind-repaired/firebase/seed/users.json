@@ -1,0 +1,68 @@
+[
+  {
+    "uid": "demo-customer-1",
+    "email": "customer@demo.foodmind.test",
+    "profile": {
+      "name": "Demo Customer",
+      "phone": "+920000000101",
+      "role": "customer",
+      "status": "active",
+      "isDemo": true,
+      "approvalStatus": "approved"
+    },
+    "addresses": [
+      {
+        "id": "demo-home",
+        "label": "Home (demo)",
+        "address": "House 0, Fictional Street, Johar Town, Lahore",
+        "lat": 31.4697,
+        "lng": 74.2728,
+        "isDefault": true,
+        "instructions": "Demo address - not a real location."
+      }
+    ]
+  },
+  {
+    "uid": "demo-partner-urban-bites",
+    "email": "partner@demo.foodmind.test",
+    "profile": {
+      "name": "Demo Partner (Urban Bites)",
+      "phone": "+920000000102",
+      "role": "partner",
+      "status": "active",
+      "isDemo": true,
+      "approvalStatus": "approved"
+    }
+  },
+  {
+    "uid": "demo-partner-spice-route",
+    "email": "partner2@demo.foodmind.test",
+    "profile": {
+      "name": "Demo Partner (Spice Route Kitchen)",
+      "phone": "+920000000103",
+      "role": "partner",
+      "status": "active",
+      "isDemo": true,
+      "approvalStatus": "approved"
+    }
+  },
+  {
+    "uid": "demo-rider-1",
+    "email": "rider@demo.foodmind.test",
+    "profile": {
+      "name": "Demo Rider",
+      "phone": "+920000000104",
+      "role": "rider",
+      "status": "active",
+      "isDemo": true,
+      "approvalStatus": "approved"
+    },
+    "riderProfile": {
+      "vehicle": "Demo Motorbike",
+      "approved": true,
+      "isOnline": false,
+      "ratingAverage": 4.9,
+      "isDemo": true
+    }
+  }
+]

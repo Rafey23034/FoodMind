@@ -1,0 +1,221 @@
+rules_version = '2';
+
+// FoodMind Firestore rules (project foodmind-d01fc).
+//
+// Model: Firebase Auth provides identity; the Express API (Admin SDK, which bypasses
+// these rules) performs every privileged mutation. Clients get scoped READ access for
+// listeners and a few narrowly validated writes inside their own user subtree.
+//
+// Role comes from the custom claim `role` ('customer' | 'partner' | 'rider') that the
+// API sets with Admin `setCustomUserClaims`. Clients must refresh the ID token
+// (`getIdToken(true)`) after the claim is set. There is deliberately NO fallback lookup
+// of users/{uid}.role: it would cost an extra read on every rule evaluation and the
+// claim is already server-controlled. Role is never client-writable.
+//
+// Rules are not filters: every list query must include the ownership constraint
+// (for example where('customerId', '==', uid)) or it is rejected.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function hasRole(role) {
+      return signedIn()
+        && ('role' in request.auth.token)
+        && request.auth.token.role == role;
+    }
+
+    // Participant check for order-like documents that carry customerId, partnerId and
+    // riderId. All three fields MUST always be present (riderId is null until a rider is
+    // assigned): rules read them directly because list-query analysis is most reliable
+    // with plain field comparisons.
+    function isParticipant(data) {
+      return (hasRole('customer') && data.customerId == request.auth.uid)
+        || (hasRole('partner') && data.partnerId == request.auth.uid)
+        || (hasRole('rider') && data.riderId == request.auth.uid);
+    }
+
+    function validPhone(value) {
+      return value == null
+        || (value is string && value.matches('^[+0-9 ()-]{7,20}$'));
+    }
+
+    function validLatLng(data) {
+      return data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180;
+    }
+
+    function validAddressFields(data) {
+      return data.label is string && data.label.size() > 0 && data.label.size() <= 40
+        && data.address is string && data.address.size() > 0 && data.address.size() <= 240
+        && validLatLng(data)
+        && (!('isDefault' in data) || data.isDefault is bool)
+        && (!('instructions' in data)
+            || (data.instructions is string && data.instructions.size() <= 200));
+    }
+
+    // ---------------------------------------------------------------- users
+    match /users/{userId} {
+      allow get: if isUser(userId);
+      // list is intentionally denied: no user directory.
+
+      // Profile documents are created by the API at registration (role, status are
+      // server-set). Clients may only change their display name and phone.
+      allow create: if false;
+      allow update: if isUser(userId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name', 'phone', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && validPhone(request.resource.data.get('phone', null))
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      match /addresses/{addressId} {
+        allow read: if isUser(userId);
+        allow create: if isUser(userId)
+          && request.resource.data.keys()
+               .hasOnly(['label', 'address', 'lat', 'lng', 'isDefault', 'instructions',
+                         'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['label', 'address', 'lat', 'lng',
+                                                  'createdAt', 'updatedAt'])
+          && validAddressFields(request.resource.data)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isUser(userId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['label', 'address', 'lat', 'lng', 'isDefault', 'instructions',
+                         'updatedAt'])
+          && validAddressFields(request.resource.data)
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isUser(userId);
+      }
+
+      match /favourites/{favouriteId} {
+        allow read: if isUser(userId);
+        allow create: if isUser(userId)
+          && request.resource.data.keys().hasOnly(['restaurantId', 'menuItemId', 'createdAt'])
+          && request.resource.data.keys().hasAll(['restaurantId', 'createdAt'])
+          && request.resource.data.restaurantId is string
+          && request.resource.data.restaurantId.size() <= 100
+          && (!('menuItemId' in request.resource.data)
+              || (request.resource.data.menuItemId is string
+                  && request.resource.data.menuItemId.size() <= 100))
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isUser(userId);
+      }
+
+      // Non-privileged UI preferences only (single document id: preferences).
+      match /settings/{settingId} {
+        allow read: if isUser(userId);
+        allow create, update: if isUser(userId)
+          && settingId == 'preferences'
+          && request.resource.data.keys()
+               .hasOnly(['language', 'notificationsEnabled', 'dietaryTags', 'updatedAt'])
+          && (!('language' in request.resource.data)
+              || (request.resource.data.language is string
+                  && request.resource.data.language.size() <= 10))
+          && (!('notificationsEnabled' in request.resource.data)
+              || request.resource.data.notificationsEnabled is bool)
+          && (!('dietaryTags' in request.resource.data)
+              || (request.resource.data.dietaryTags is list
+                  && request.resource.data.dietaryTags.size() <= 20))
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+
+    // Rider operational profile (vehicle, approval, online flag). Server-written.
+    match /riderProfiles/{riderId} {
+      allow get: if isUser(riderId);
+      allow write: if false;
+    }
+
+    // Partner/rider onboarding submissions (fictional fixtures only). Server-written.
+    match /applications/{applicationId} {
+      allow get: if isUser(applicationId);
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------- restaurants
+    // Browsing is public, but only active restaurants/menu items. List queries must
+    // include where('status', '==', 'active'). Owners may read their own inactive docs.
+    match /restaurants/{restaurantId} {
+      allow get, list: if resource.data.status == 'active'
+        || (hasRole('partner') && resource.data.ownerId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Matches restaurants/{id}/menuItems/{id} and collection-group queries on menuItems.
+    // Menu items carry denormalised restaurantId and ownerId so no extra get() is needed.
+    match /{path=**}/menuItems/{menuItemId} {
+      allow get, list: if resource.data.status == 'active'
+        || (hasRole('partner') && resource.data.ownerId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // --------------------------------------------------------------- orders
+    // Prices, totals, status, assignment and snapshots are server-only.
+    match /orders/{orderId} {
+      allow get, list: if isParticipant(resource.data);
+      allow write: if false;
+    }
+
+    // Backend-only (idempotency records contain request fingerprints).
+    match /checkoutAttempts/{attemptId} {
+      allow read, write: if false;
+    }
+
+    // Per-rider offer summaries (no customer contact details). Server-written.
+    match /deliveryOffers/{offerId} {
+      allow get, list: if hasRole('rider') && resource.data.riderId == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Live rider location for an order, keyed by orderId. Written by the API
+    // (Mapbox/ETA aware); readable by the order participants only.
+    match /deliveryLocations/{orderId} {
+      allow get, list: if isParticipant(resource.data);
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------- reviews
+    // Readable by the author and the reviewed restaurant's owner. Public ratings are
+    // exposed as aggregates on restaurants/{id}. Created by the API after verifying
+    // a delivered order.
+    match /reviews/{reviewId} {
+      allow get, list: if (hasRole('customer') && resource.data.customerId == request.auth.uid)
+        || (hasRole('partner') && resource.data.partnerId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ---------------------------------------------- rewards, vouchers, support
+    match /rewardLedger/{entryId} {
+      allow get, list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /vouchers/{voucherId} {
+      allow get, list: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /supportTickets/{ticketId} {
+      allow get, list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Default deny for anything not listed above.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
