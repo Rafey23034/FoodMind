@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "FoodMind",
+    "slug": "foodmind-web",
+    "platforms": ["web"],
+    "web": { "bundler": "metro", "output": "single" }
+  }
+}

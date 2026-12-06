@@ -1,0 +1,12 @@
+{
+  "name": "@foodmind/ui",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "peerDependencies": {
+    "@fortawesome/free-solid-svg-icons": "^7.0.0",
+    "@fortawesome/react-native-fontawesome": "^0.3.2",
+    "react": "^19.0.0",
+    "react-native": "^0.88.0"
+  }
+}
